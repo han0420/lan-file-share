@@ -766,7 +766,14 @@ test('task detail includes read-only round comparison with side-by-side and narr
   assert.match(source, /roundCompareControls\(section, task, comparison\)/);
   assert.match(source, /entry\.dataset\.eventId = event\.id/);
   const css = fs.readFileSync(path.join(root, 'public/agent.css'), 'utf8');
-  assert.match(css, /\.round-compare-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\)/);
-  assert.match(css, /\.round-compare-raw-grid\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\) minmax\(0, 1fr\)/);
-  assert.match(css, /@media \(max-width: 760px\)[\s\S]*\.round-compare-grid,\s*\.round-compare-raw-grid\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\)/);
+  // Each grid stacks by default. Only the wide layout requests two columns.
+  const wide = css.match(/@media\s*\(min-width:\s*1100px\)\s*\{(?:[^{}]|\{[^{}]*\})*\}/g) || [];
+  for (const selector of ['.round-compare-grid', '.round-compare-raw-grid']) {
+    const rules = css.split(selector + ' {').slice(1).map(part => part.split('}')[0]);
+    assert.equal(rules.length, 2, selector);
+    assert.match(rules[0], /display:\s*grid/);
+    assert.doesNotMatch(rules[0], /grid-template-columns|grid-auto-flow:\s*column/);
+    assert.ok(wide.some(block => block.includes(selector + ' {' + rules[1] + '}')), selector);
+    assert.match(rules[1], /grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+  }
 });

@@ -4,9 +4,20 @@
 
 ## 启动
 
+在 [GitHub Releases](https://github.com/han0420/lan-file-share/releases/latest) 选择适合自己电脑的附件。四种发布包都内置网页和运行所需的程序，默认仅允许本机管理。请在可信局域网内使用。
+
+| 平台 | 附件名结尾 | 启动方式 |
+| --- | --- | --- |
+| Windows 10 / 11 x64 | `windows-x64-portable.zip` | 完整解压，双击 `start.bat` |
+| macOS 12 及以上，Apple 芯片和 Intel | `macos-universal.dmg` | 将应用拖入“应用程序”后打开 |
+| Linux x64 | `linux-x64.tar.gz` | 解压后运行 `./lan-file-share` |
+| Linux ARM64 | `linux-arm64.tar.gz` | 解压后运行 `./lan-file-share` |
+
+每个版本均提供 SHA-256 校验文件和 GitHub 构建来源证明。Windows 程序尚未使用 Authenticode 签名，macOS 应用使用临时签名，未经 Apple 公证。首次打开时，系统可能提示无法验证开发者。
+
 ### Windows 10 / 11 x64 免安装版
 
-1. 从 [GitHub Releases](https://github.com/han0420/lan-file-share/releases/latest) 下载文件名以 `windows-x64-portable.zip` 结尾的附件。GitHub 自动提供的 Source code 是源码。
+1. 下载文件名以 `windows-x64-portable.zip` 结尾的附件。GitHub 自动提供的 Source code 是源码。
 2. 完整解压到自己有写入权限的本地目录，双击 `start.bat`。运行时无需 Rust、Node.js 或管理员权限。保持终端窗口打开。
 3. 在主机浏览器打开 [文件管理页](http://127.0.0.1:8766/manage) 或 [AI 协作板](http://127.0.0.1:8766/agent)，把页面列出的局域网下载地址发给同一可信网络内的设备。
 
@@ -15,6 +26,14 @@
 免安装版把 `data`、`shared`、`inbox` 保存在程序旁边，可通过 `LAN_FILE_SHARE_HOME` 指定其他工作目录。升级时先停止服务，备份这三个目录，在原位置替换程序和脚本。移动程序前请移除旧的防火墙规则。共享区与收件箱在 Windows 上保存文件时会调整保留名、非法字符及末尾的句点，上传结果会提示实际文件名。
 
 可以在 PowerShell 中运行 `Get-FileHash .\文件名.zip -Algorithm SHA256` 并与同版 `.sha256` 文件比对。已安装 GitHub CLI 时，还可用 `gh attestation verify .\文件名.zip --repo han0420/lan-file-share` 核对构建来源。
+
+### macOS 通用版
+
+打开 DMG，将 `LAN File Share.app` 拖入“应用程序”后启动。浏览器会自动打开管理页。点击菜单栏图标可再次打开管理页、进入 AI 协作板、显示数据目录或停止服务。数据保存在 `~/Library/Application Support/lan-file-share`，升级时先退出应用，再替换应用本身。
+
+### Linux 免安装版
+
+用 `uname -m` 查看架构。`x86_64` 选择 x64 包，`aarch64` 选择 ARM64 包。解压到可写目录，在该目录执行 `./lan-file-share`，然后访问 [本机管理页](http://127.0.0.1:8766/manage)。升级时先停止服务，备份并保留 `data`、`shared`、`inbox` 目录，只替换程序。
 
 ### 从源码启动
 
@@ -169,7 +188,7 @@ lan-file-share backup   # 备份 data/state.db 与 data/blobs/ 到 ~/.lan-file-s
 
 ## 停止
 
-在启动服务的终端按 Ctrl+C。
+在启动服务的终端按 Ctrl+C。使用 macOS 应用时，从菜单栏选择“停止服务并退出”。
 
 ## 更改端口
 
@@ -181,6 +200,19 @@ $env:PORT = '8767'
 ```
 
 macOS 或 Linux 可运行 `PORT=8767 target/release/lan-file-share serve`，然后访问新端口对应的管理页、下载页和协作板。
+
+## 自动发布
+
+将代码推送到 GitHub 后，给待发布的提交打版本标签并推送该标签。例如发布下一版时运行：
+
+```sh
+git tag v0.1.3
+git push origin v0.1.3
+```
+
+[Cross-platform release](https://github.com/han0420/lan-file-share/actions/workflows/release.yml) 会将标签中的版本号写入程序和文件名。正式版使用 `vX.Y.Z`，预发布版可用 `vX.Y.Z-rc.1`。普通分支推送不会发布版本。在 Actions 页面选择 **Run workflow** 可试跑构建、测试及打包，生成 `release-files` 供检查，不会发布。
+
+工作流运行 Rust 和前端测试，在 Windows、Linux 两种架构以及 Apple 芯片和 Intel Mac 上验证实际发布包。测试包括启动、中文路径、文件收发、重名处理和管理权限。仅在所有检查通过后生成校验文件、签发构建来源证明并上传到 GitHub Releases。发布前会再次核对标签指向与附件校验值。已公开的版本不会被覆盖。
 
 ## 许可证
 

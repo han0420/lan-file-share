@@ -9,7 +9,7 @@ use std::sync::Arc;
 #[derive(Parser, Debug)]
 #[command(
     name = "lan-file-share",
-    version,
+    version = option_env!("LAN_FILE_SHARE_BUILD_VERSION").unwrap_or(env!("CARGO_PKG_VERSION")),
     about = "LAN file share + multi-AI collaboration board"
 )]
 struct Cli {

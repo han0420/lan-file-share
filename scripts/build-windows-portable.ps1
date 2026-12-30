@@ -9,8 +9,9 @@ Push-Location (Split-Path -Parent $PSScriptRoot)
 try {
     $metadata = cargo metadata --format-version 1 --no-deps --locked | ConvertFrom-Json
     if ($LASTEXITCODE -ne 0) { throw 'Could not read Cargo metadata.' }
-    $version = ($metadata.packages | Where-Object name -eq 'lan-file-share').version
-    if (-not $version) { throw 'Missing lan-file-share package version.' }
+    $version = $env:LAN_FILE_SHARE_BUILD_VERSION
+    if (-not $version) { $version = ($metadata.packages | Where-Object name -eq 'lan-file-share').version }
+    if ($version -notmatch '^\d+\.\d+\.\d+([-+][0-9a-zA-Z.-]+)?$') { throw 'Invalid package version.' }
     $name = "lan-file-share-v$version-windows-x64-portable"
     # Link the MSVC runtime into the binary, including the bundled SQLite library.
     $env:CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS = '-C target-feature=+crt-static'
@@ -21,6 +22,7 @@ try {
     $staging = Join-Path $output ([guid]::NewGuid().ToString())
     $folder = [IO.Directory]::CreateDirectory((Join-Path $staging $name)).FullName
     $binary = Join-Path $metadata.target_directory "$target/release/lan-file-share.exe"
+    if ((& $binary --version) -ne "lan-file-share $version") { throw 'Unexpected EXE version.' }
     Copy-Item -LiteralPath $binary -Destination $folder
     # Only ship the documented files. Never copy a working data directory.
     $files = @{

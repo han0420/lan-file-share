@@ -1,0 +1,291 @@
+name: Cross-platform release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
+      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+  workflow_dispatch: # Test the entire build without publishing a release.
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    if: github.event_name != 'push' || !github.event.deleted
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      commit: ${{ steps.version.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: version
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version="${GITHUB_REF_NAME#v}"
+          else
+            version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml","rb"))["package"]["version"])')
+          fi
+          if [[ ! $version =~ ^(0|[1-9][0-9]*)[.](0|[1-9][0-9]*)[.](0|[1-9][0-9]*)(-[0-9A-Za-z-]+([.][0-9A-Za-z-]+)*)?$ ]]; then
+            echo "Expected vX.Y.Z or vX.Y.Z-rc.1" >&2
+            exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+  tests:
+    needs: version
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    env:
+      LAN_FILE_SHARE_BUILD_VERSION: ${{ needs.version.outputs.version }}
+      RUST_TEST_THREADS: 1
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Frontend tests
+        run: node --test tests/agent-entry.test.cjs
+      - name: Rust unit and integration tests
+        run: cargo test --locked
+
+  windows:
+    needs: version
+    runs-on: windows-2025
+    timeout-minutes: 35
+    env:
+      LAN_FILE_SHARE_BUILD_VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build and test the portable ZIP
+        shell: pwsh
+        run: |
+          ./scripts/build-windows-portable.ps1
+          $zip = Get-Item 'dist/*-windows-x64-portable.zip'
+          ./scripts/test-windows-portable.ps1 -Archive $zip.FullName
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-windows
+          path: dist/*-windows-x64-portable.zip
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  linux:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            runner: ubuntu-24.04
+            target: x86_64-unknown-linux-musl
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      LAN_FILE_SHARE_BUILD_VERSION: ${{ needs.version.outputs.version }}
+      ARCH: ${{ matrix.arch }}
+      TARGET: ${{ matrix.target }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build a static Linux binary
+        shell: bash
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends musl-tools
+          rustup target add "$TARGET"
+          env "CC_${TARGET//-/_}=musl-gcc" cargo build --release --locked --target "$TARGET" --bin lan-file-share
+          binary="target/$TARGET/release/lan-file-share"
+          file "$binary"
+          if readelf -l "$binary" | grep 'INTERP'; then
+            echo "The Linux binary needs a dynamic loader" >&2
+            exit 1
+          fi
+          bash scripts/package-linux.sh "$ARCH" "$binary" "$LAN_FILE_SHARE_BUILD_VERSION"
+      - name: Extract and test on the native CPU
+        shell: bash
+        run: |
+          stem="lan-file-share-v$LAN_FILE_SHARE_BUILD_VERSION-linux-$ARCH"
+          tar -xzf "dist/$stem.tar.gz" -C "$RUNNER_TEMP"
+          bash scripts/test-unix-release.sh "$RUNNER_TEMP/$stem/lan-file-share" "$LAN_FILE_SHARE_BUILD_VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-linux-${{ matrix.arch }}
+          path: dist/*.tar.gz
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  macos:
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix: &macs
+        include:
+          - arch: arm64
+            runner: macos-26
+          - arch: x86_64
+            runner: macos-26-intel
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    env:
+      LAN_FILE_SHARE_BUILD_VERSION: ${{ needs.version.outputs.version }}
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build the native macOS binary
+        run: |
+          cargo build --release --locked --bin lan-file-share
+          lipo target/release/lan-file-share -verify_arch ${{ matrix.arch }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: slice-${{ matrix.arch }}
+          path: target/release/lan-file-share
+          if-no-files-found: error
+          overwrite: true
+
+  dmg:
+    needs: [version, macos]
+    runs-on: macos-26
+    timeout-minutes: 15
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: slice-*
+          path: slices
+      - name: Package the Universal app and DMG
+        run: |
+          chmod +x slices/*/lan-file-share
+          bash scripts/package-macos.sh slices/slice-arm64/lan-file-share slices/slice-x86_64/lan-file-share "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: package-macos
+          path: dist/*.dmg
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  test-dmg:
+    needs: [version, dmg]
+    strategy:
+      fail-fast: false
+      matrix: *macs
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 12
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: package-macos
+          path: dist
+      - name: Mount and test the DMG on the native CPU
+        run: bash scripts/test-macos-release.sh "dist/lan-file-share-v$VERSION-macos-universal.dmg" "$VERSION" --test-launcher
+
+  assemble:
+    needs: [version, tests, windows, linux, test-dmg]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: package-*
+          merge-multiple: true
+          path: dist
+      - name: Check all four files and generate checksums and notes
+        working-directory: dist
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: bash ../scripts/prepare-release.sh "$VERSION"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release-files
+          path: dist/
+          if-no-files-found: error
+          compression-level: 0
+          overwrite: true
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag' && !github.event.deleted
+    needs: [version, assemble]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    env:
+      COMMIT: ${{ needs.version.outputs.commit }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release-files
+          path: dist
+      - name: Verify packages and tag
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum --check SHA256SUMS
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_REF" --jq .sha)" = "$COMMIT"
+      - name: Attest all four tested packages
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: dist/SHA256SUMS
+      - name: Publish only after all uploaded digests match
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="$GITHUB_REF_NAME"
+          title="LAN File Share $tag"
+          flags=()
+          if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
+          if gh release view "$tag" --json isDraft,name,targetCommitish,author > "$RUNNER_TEMP/previous.json"; then
+            # Resume only this bot's draft for the same tag and commit, never overwrite a published release.
+            jq -e --arg title "$title" --arg sha "$COMMIT" \
+              '.isDraft and .name == $title and .targetCommitish == $sha and .author.login == "github-actions[bot]"' \
+              "$RUNNER_TEMP/previous.json" >/dev/null
+          else
+            gh release create "$tag" --draft --verify-tag --target "$COMMIT" --title "$title" \
+              --notes-file RELEASE.md "${flags[@]}"
+          fi
+          assets=(*.zip *.dmg *.tar.gz *.sha256 SHA256SUMS)
+          gh release upload "$tag" "${assets[@]}" --clobber
+          id=$(gh release view "$tag" --json databaseId --jq .databaseId)
+          sha256sum "${assets[@]}" | sort > "$RUNNER_TEMP/expected"
+          gh api "repos/$GH_REPO/releases/$id/assets" \
+            --jq '.[] | [(.digest | sub("^sha256:"; "")), .name] | join("  ")' | sort > "$RUNNER_TEMP/actual"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          test "$(gh api "repos/$GH_REPO/commits/$GITHUB_REF" --jq .sha)" = "$COMMIT"
+          gh release edit "$tag" --verify-tag --draft=false --notes-file RELEASE.md "${flags[@]}"

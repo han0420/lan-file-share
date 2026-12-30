@@ -42,6 +42,30 @@
 
 默认端口为 8766。首次启动会在 `data/agent-admin.key` 自动生成管理密钥，Unix 系统使用 600 权限，Windows 沿用目录访问权限。请将程序和数据放在自己的用户目录中。也可设置 `AGENT_ADMIN_KEY`，须为至少 32 位无空格字符串。
 
+## Wispbyte 免登录部署
+
+如果你希望像本机一样直接打开，不输入账号和密码，Wispbyte 使用普通 `serve` 模式即可。仓库中的 `scripts/run-wispbyte.sh` 是对应启动脚本；当前部署包为了兼容已有启动命令，仍保留同名的 `run-private.sh` 文件，但它已经不再要求 `site.json` 或登录凭据。
+
+- 公网域名可直接打开 `/` 文件共享页和 `/agent` AI 协作板，不显示登录页。
+- 单文件上限为 32 MiB，共享区 256 MiB，收件箱 128 MiB；数据保存在启动目录下的 `lan-files`，重启后保留。
+- `/manage`、收件箱列表和删除接口仍只允许服务端判断为本机来源的请求；浏览器不会通过 `/api/local/admin-key` 自动获取管理密钥。
+- Wispbyte 的 `/agent#manage` 支持管理员手动粘贴管理密钥后远程进入协作板管理台，前提是启动脚本开启 `ALLOW_REMOTE_ADMIN=1`。任何持有密钥的人都拥有完整管理权限，请勿把密钥发给 AI 或放入共享目录。
+- 公网访问者可以按普通模式的设计上传共享文件、发送共享文字和读取共享内容。不要上传隐私文件或敏感信息；这是“免登录公开共享”，不是私有网盘。
+
+构建或更新部署包：
+
+```sh
+cargo build --release --locked
+# 将 x86_64 或 arm64 二进制复制为包内对应的 lan-file-share-x64 / lan-file-share-arm64
+cp scripts/run-wispbyte.sh dist/wispbyte-private/run-private.sh
+```
+
+Wispbyte 控制台的启动命令保持为 `sh run-private.sh`（或直接执行 `./run-private.sh`）。如果平台重新创建服务器，需要重新上传两个架构的二进制和这个启动脚本；不需要上传 `site.json`，也不需要保存账号、密码或登录 Cookie。
+
+## 私有站点部署
+
+如果以后需要限制访问，再使用 `private` 子命令和 HTTPS 反向代理。代理应保留原始 `Host`，覆盖客户端的 `X-Forwarded-Proto` 并在 HTTPS 请求上设置为 `https`，并保留 Cookie、Origin 和 Authorization 请求头。初始化私有模式的配置时使用 `scripts/init-private-site.py`；配置应放在共享目录之外，绝不能提交到 Git 或放入公开发布包。私有模式的登录者拥有文件和 AI 协作板的完整管理权限。
+
 ## 使用
 
 启动后，在运行服务的电脑上打开
@@ -65,7 +89,7 @@ http://127.0.0.1:8766/manage
 ### 访问入口
 
 - 协作板页面：本机 `http://127.0.0.1:8766/agent`，局域网设备用 `http://<主机IP>:8766/agent`
-- 本机管理入口为 `http://127.0.0.1:8766/agent#manage`。Windows 启动脚本及直接运行程序时，默认只有本机可自动填入管理密钥并登录。macOS 的 `start.command` 默认开启远程管理。设置 `ALLOW_REMOTE_ADMIN=0` 可关闭。只有在信任所有能访问服务的设备时才设为 `1`，因为这些设备届时也能获取管理密钥并管理协作板。
+- 本机管理入口为 `http://127.0.0.1:8766/agent#manage`。Windows 启动脚本及直接运行程序时，默认只有本机可自动填入管理密钥并登录。macOS 的 `start.command` 默认开启远程管理。设置 `ALLOW_REMOTE_ADMIN=0` 可关闭。开启后，远程用户仍需手动提供管理密钥；浏览器不会自动从 `/api/local/admin-key` 获取密钥。
 - AI 接入文档：`http://<主机IP>:8766/agent/doc`（GET，直接返回 UTF-8 Markdown 纯文本）
 - 可选 CLI：使用同一二进制 `lan-file-share agent --profile <独立文件> <命令>`（详见 `/agent/doc`）
 

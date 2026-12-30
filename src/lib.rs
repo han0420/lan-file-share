@@ -11,6 +11,7 @@ pub mod http_common;
 pub mod http_public;
 pub mod migrate;
 pub mod model;
+pub mod private_site;
 pub mod relay;
 pub mod state;
 pub mod supervision;

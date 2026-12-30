@@ -1,8 +1,9 @@
 use crate::error::{AppError, AppResult};
 use crate::http_common::{
-    created_json, format_size, is_admin_request_allowed, is_local_request, ok_json, parse_query,
-    query_first, read_body_limited, serve_file_response, text_response,
+    created_json, format_size, is_local_request, ok_json, parse_query, query_first,
+    read_body_limited, serve_file_response, text_response,
 };
+use crate::private_site::is_owner;
 use crate::state::{now_iso, safe_filename, AppState};
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Path, Request, State};
@@ -20,6 +21,10 @@ use tokio::io::AsyncWriteExt;
 #[derive(RustEmbed)]
 #[folder = "public/"]
 struct Assets;
+
+fn can_manage(request: &Request, addr: SocketAddr) -> bool {
+    is_owner(request) || is_local_request(request.headers(), addr)
+}
 
 const CSP: &str = "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'self'; frame-ancestors 'none'";
 
@@ -68,7 +73,7 @@ pub async fn serve_static_or_404(
         );
     }
     let path = request.uri().path().to_string();
-    if path == "/manage" && !is_local_request(request.headers(), addr) {
+    if path == "/manage" && !can_manage(&request, addr) {
         return text_response(
             StatusCode::FORBIDDEN,
             "text/plain; charset=utf-8",
@@ -107,6 +112,29 @@ pub async fn serve_static_or_404(
                 )
             }
         },
+    };
+    let bytes = if file_name.ends_with(".html")
+        && (is_owner(&request) || state.cfg.max_upload_bytes != 1024 * 1024 * 1024)
+    {
+        let private = if is_owner(&request) {
+            " data-private-site=\"true\""
+        } else {
+            ""
+        };
+        let limit = state.cfg.max_upload_bytes;
+        String::from_utf8_lossy(&bytes)
+            .replacen(
+                "<body>",
+                &format!("<body{private} data-upload-limit=\"{limit}\">"),
+                1,
+            )
+            .replace(
+                "单个文件最大 1 GB",
+                &format!("单个文件最大 {}", format_size(limit)),
+            )
+            .into_bytes()
+    } else {
+        bytes
     };
     let etag = content_etag(&bytes);
     let mut builder = Response::builder()
@@ -268,7 +296,7 @@ pub async fn get_inbox(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     request: Request,
 ) -> AppResult<Response> {
-    if !is_local_request(request.headers(), addr) {
+    if !can_manage(&request, addr) {
         return Err(AppError::forbidden("收件箱只允许从本机管理页查看。"));
     }
     Ok(ok_json(
@@ -328,10 +356,10 @@ async fn upload_shared(
     local_only: bool,
     quota: Quota,
 ) -> AppResult<Response> {
-    let (parts, body) = request.into_parts();
-    if local_only && !is_local_request(&parts.headers, addr) {
+    if local_only && !can_manage(&request, addr) {
         return Err(AppError::forbidden("此上传入口只能从本机管理页使用。"));
     }
+    let (parts, body) = request.into_parts();
     let query = parse_query(parts.uri.query());
     let file_name = query_first(&query, "name")
         .and_then(public_upload_name)
@@ -357,7 +385,10 @@ async fn upload_shared(
         .and_then(|value| value.to_str().ok())
         .and_then(|value| value.parse::<u64>().ok());
     if declared.is_some_and(|value| value > state.cfg.max_upload_bytes) {
-        return Err(AppError::payload_too_large("单个文件不能超过 1 GB。"));
+        return Err(AppError::payload_too_large(format!(
+            "单个文件不能超过 {}。",
+            format_size(state.cfg.max_upload_bytes)
+        )));
     }
     if declared.is_some_and(|value| value > remaining) {
         return Err(AppError::payload_too_large(format!(
@@ -389,7 +420,10 @@ async fn upload_shared(
                     format_size(quota.max_bytes)
                 ))
             } else {
-                AppError::payload_too_large("单个文件不能超过 1 GB。")
+                AppError::payload_too_large(format!(
+                    "单个文件不能超过 {}。",
+                    format_size(state.cfg.max_upload_bytes)
+                ))
             });
         }
         file.write_all(&chunk).await?;
@@ -480,7 +514,7 @@ pub async fn delete_shared(
     request: Request,
     inbox: bool,
 ) -> AppResult<Response> {
-    if !is_local_request(request.headers(), addr) {
+    if !can_manage(&request, addr) {
         return Err(AppError::forbidden("文件只能从本机管理页移除。"));
     }
     let dir = if inbox {
@@ -604,7 +638,7 @@ pub async fn download_inbox(
     Path(name): Path<String>,
     request: Request,
 ) -> AppResult<Response> {
-    if !is_local_request(request.headers(), addr) {
+    if !can_manage(&request, addr) {
         return Err(AppError::forbidden("收件箱仅允许在运行服务的电脑上访问。"));
     }
     download_handler(&state, &name, &state.cfg.inbox_dir, true, request).await
@@ -638,10 +672,14 @@ pub async fn get_info(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     request: Request,
 ) -> AppResult<Response> {
-    if !is_local_request(request.headers(), addr) {
+    if !can_manage(&request, addr) {
         return Err(AppError::forbidden("仅本机管理页可查看服务地址。"));
     }
-    let addresses = crate::http_common::lan_addresses(&state.cfg.host);
+    let addresses = if is_owner(&request) {
+        Vec::new()
+    } else {
+        crate::http_common::lan_addresses(&state.cfg.host)
+    };
     let disk = fs2::total_space(&state.cfg.data_dir).ok().map(|total| {
         let free = fs2::available_space(&state.cfg.data_dir).unwrap_or(0);
         json!({ "totalBytes": total, "freeBytes": free })
@@ -673,9 +711,13 @@ pub async fn get_local_admin_key(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     request: Request,
 ) -> AppResult<Response> {
-    if !is_admin_request_allowed(request.headers(), addr, state.cfg.allow_remote_admin) {
+    // Never expose the key through the browser's automatic prefill endpoint.
+    // Remote administrators may still submit a key manually to /api/agent/me
+    // when ALLOW_REMOTE_ADMIN=1; this endpoint stays local-source-only so an
+    // anonymous public visitor cannot fetch the high-privilege credential.
+    if !is_owner(&request) && !is_local_request(request.headers(), addr) {
         return Err(AppError::forbidden(
-            "管理密钥仅允许本机或已放行的局域网管理来源使用。",
+            "管理密钥自动获取仅允许本机来源使用，请手动输入密钥。",
         ));
     }
     Ok(ok_json(json!({ "key": state.admin_key })))
@@ -749,7 +791,7 @@ pub async fn delete_texts(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     request: Request,
 ) -> AppResult<Response> {
-    if !is_local_request(request.headers(), addr) {
+    if !can_manage(&request, addr) {
         return Err(AppError::forbidden("共享文字只能从本机管理页删除。"));
     }
     let query = parse_query(request.uri().query());

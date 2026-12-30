@@ -198,6 +198,22 @@ legend { padding: 0; color: var(--muted); font-size: 10.5px; font-weight: 500; }
 .theme-toggle button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
 .theme-toggle .icon { width: 11px; height: 11px; }
 #account { height: 26px; max-width: 150px; overflow: hidden; text-overflow: ellipsis; }
+.site-logout { display: none; margin: 0; }
+body[data-private-site="true"] .site-logout { display: block; }
+.site-logout-button {
+  min-height: 32px;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  color: var(--muted);
+  background: transparent;
+  font-size: 11px;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.site-logout-button:hover { color: var(--ink); background: var(--soft); }
+.site-manage-link { display: none; }
+body[data-private-site="true"] .site-manage-link { display: inline-flex; }
 
 /* ---------- global feedback ---------- */
 #notice {
@@ -841,6 +857,8 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 3px; }
   .doc-link { width: 26px; justify-content: center; padding: 0; font-size: 0; }
   .doc-link .icon { width: 14px; height: 14px; }
   #copy-doc, .file-link { display: none; }
+  body[data-private-site="true"] .site-manage-link { display: inline-flex; width: 34px; justify-content: center; padding: 0; gap: 0; }
+  .site-manage-link span { display: none; }
   .theme-toggle span { display: none; }
   .theme-toggle button { padding: 0 5px; }
   .theme-toggle { margin: 0 2px; }

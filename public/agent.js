@@ -2729,9 +2729,10 @@ async function uploadWorkFiles(fileList) {
   const files = [...fileList];
   if (!files.length) return;
   const errorBox = $("#files-error");
-  const tooLarge = files.find((file) => file.size > 1024 * 1024 * 1024);
+  const uploadLimit = Number(document.body.dataset.uploadLimit) || 1024 * 1024 * 1024;
+  const tooLarge = files.find((file) => file.size > uploadLimit);
   if (tooLarge) {
-    errorBox.textContent = "「" + tooLarge.name + "」超过单文件 1 GB 限制。";
+    errorBox.textContent = "「" + tooLarge.name + "」超过单文件 " + formatBytes(uploadLimit) + " 限制。";
     return;
   }
   const taskId = $("#files-task").value || null;

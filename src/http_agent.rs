@@ -498,7 +498,10 @@ async fn handle_upload_work_file(
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.parse::<u64>().ok());
     if declared.is_some_and(|v| v > state.cfg.max_upload_bytes) {
-        return Err(AppError::payload_too_large("单个文件不能超过 1 GB。"));
+        return Err(AppError::payload_too_large(format!(
+            "单个文件不能超过 {}。",
+            crate::http_common::format_size(state.cfg.max_upload_bytes)
+        )));
     }
     let existing = load_files(&state.db, &work.id).await?;
     let used_bytes: u64 = existing.iter().map(|f| f.bytes as u64).sum();
@@ -573,7 +576,10 @@ async fn handle_upload_work_file(
         if received > max_bytes {
             drop(file);
             let _ = tokio::fs::remove_file(&temp_path).await;
-            return Err(AppError::payload_too_large("单个文件不能超过 1 GB。"));
+            return Err(AppError::payload_too_large(format!(
+                "单个文件不能超过 {}。",
+                crate::http_common::format_size(max_bytes)
+            )));
         }
         if received > remaining {
             drop(file);
@@ -890,6 +896,7 @@ pub async fn agent_dispatch(
     ConnectInfo(addr): ConnectInfo<SocketAddr>,
     request: Request,
 ) -> AppResult<Response> {
+    let site_owner = crate::private_site::is_owner(&request);
     let method = request.method().clone();
     let uri = request.uri().clone();
     let path = uri.path().to_string();
@@ -976,7 +983,8 @@ pub async fn agent_dispatch(
         let hash = digest_hex(&token);
         if same_hash_hex(&hash, &state.admin_hash) {
             check(
-                is_admin_request_allowed(&headers, addr, state.cfg.allow_remote_admin),
+                site_owner
+                    || is_admin_request_allowed(&headers, addr, state.cfg.allow_remote_admin),
                 StatusCode::FORBIDDEN,
                 "管理密钥仅允许本机或已放行的局域网管理来源使用。",
             )?;

@@ -81,6 +81,23 @@ a {
   gap: 18px;
 }
 
+.site-logout { display: none; margin: 0; }
+.site-board-link { display: none; }
+body[data-private-site="true"] .site-board-link { display: inline-flex; }
+body[data-private-site="true"] .site-logout { display: block; }
+.site-logout-button {
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid rgba(40, 70, 52, 0.16);
+  border-radius: 8px;
+  color: #68776e;
+  background: transparent;
+  font-size: 12px;
+  cursor: pointer;
+}
+.site-logout-button:hover { color: var(--green); border-color: var(--green); }
+.site-address { overflow-wrap: anywhere; color: var(--green); font-size: 13px; }
+
 .quiet-link {
   color: #68776e;
   text-decoration: none;
@@ -845,6 +862,9 @@ kbd {
   .topbar {
     height: 68px;
   }
+
+  .topbar-links { gap: 7px; }
+  .site-logout-button { padding-inline: 8px; font-size: 11px; }
 
   .hero {
     padding: 50px 0 26px;

@@ -13,6 +13,11 @@ styles/agent.tailwind.out.css
 .env
 .env.*
 !.env.example
+site.json
+private-site.json
+private-site.tar.gz
+lan-files-private/
+*-login.txt
 多AI协作板升级-PRD与接力计划.md
 多AI协作板升级-接力源码.zip
 蓄力接力模式-设计.md

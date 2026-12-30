@@ -20,6 +20,9 @@ const clearTextsButton = document.querySelector("#clear-texts");
 const clearFilesButton = document.querySelector("#clear-files");
 const clearInboxButton = document.querySelector("#clear-inbox");
 const storageSummaryElement = document.querySelector("#storage-summary");
+const networkKickerElement = document.querySelector("#network-kicker");
+const networkTitleElement = document.querySelector("#network-title");
+const networkDescriptionElement = document.querySelector("#network-description");
 const inboxAgeSelect = document.querySelector("#inbox-age");
 const cleanupInboxButton = document.querySelector("#cleanup-inbox");
 let selectedFiles = [];
@@ -73,12 +76,20 @@ function createAddressRow(item, port) {
 }
 
 async function loadAddresses() {
+  const isPrivateSite = document.body.dataset.privateSite === "true";
+  if (isPrivateSite) {
+    networkKickerElement.textContent = "站点访问地址";
+    networkTitleElement.textContent = "文件下载地址";
+    networkDescriptionElement.textContent = "已登录用户可通过此站点地址访问共享文件。";
+  }
   try {
     const response = await fetch("/api/info", { cache: "no-store" });
     if (!response.ok) throw new Error("无法读取本机网络地址。");
     const info = await response.json();
     addressesElement.replaceChildren();
-    if (!info.addresses.length) {
+    if (isPrivateSite) {
+      renderSiteOrigin();
+    } else if (!info.addresses.length) {
       addressesElement.textContent = "暂未发现局域网 IPv4 地址。";
     } else {
       for (const item of info.addresses) {
@@ -94,9 +105,18 @@ async function loadAddresses() {
         "（上限 " + limits.inboxMaxFiles + " 个 / " + formatSize(limits.inboxMaxBytes) + "）";
     }
   } catch (error) {
-    addressesElement.textContent = error.message;
+    if (isPrivateSite) renderSiteOrigin();
+    else addressesElement.textContent = error.message;
     storageSummaryElement.textContent = "存储用量读取失败";
   }
+}
+
+function renderSiteOrigin() {
+  const link = document.createElement("a");
+  link.className = "site-address";
+  link.href = location.origin;
+  link.textContent = location.origin;
+  addressesElement.replaceChildren(link);
 }
 
 function createFileRow(file) {

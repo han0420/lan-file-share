@@ -14,7 +14,11 @@
           <span class="brand-mark" aria-hidden="true">↗</span>
           <span>LAN FILES</span>
         </a>
-        <a class="quiet-link" href="/">下载页 <span aria-hidden="true">↗</span></a>
+        <div class="topbar-links">
+          <a class="quiet-link site-board-link" href="/agent#manage">AI 协作板</a>
+          <a class="quiet-link" href="/">下载页 <span aria-hidden="true">↗</span></a>
+          <form class="site-logout" action="/auth/logout" method="post"><button class="site-logout-button" type="submit">退出站点</button></form>
+        </div>
       </header>
 
       <main class="manage-main">
@@ -26,9 +30,9 @@
 
         <section class="network-card">
           <div class="network-copy">
-            <p class="section-kicker">分享给局域网内的人</p>
-            <h2>下载地址</h2>
-            <p>把地址发给同一局域网的设备，在浏览器打开即可下载。</p>
+            <p class="section-kicker" id="network-kicker">分享给局域网内的人</p>
+            <h2 id="network-title">下载地址</h2>
+            <p id="network-description">把地址发给同一局域网的设备，在浏览器打开即可下载。</p>
             <p id="storage-summary" class="storage-note">存储用量读取中…</p>
           </div>
           <div id="network-addresses" class="address-list">

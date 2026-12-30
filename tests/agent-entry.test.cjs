@@ -7,6 +7,12 @@ const path = require('node:path');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'public/agent.html'), 'utf8');
 const source = fs.readFileSync(path.join(root, 'public/agent.js'), 'utf8');
+const indexHtml = fs.readFileSync(path.join(root, 'public/index.html'), 'utf8');
+const manageHtml = fs.readFileSync(path.join(root, 'public/manage.html'), 'utf8');
+const appSource = fs.readFileSync(path.join(root, 'public/app.js'), 'utf8');
+const manageSource = fs.readFileSync(path.join(root, 'public/manage.js'), 'utf8');
+const siteCss = fs.readFileSync(path.join(root, 'public/style.css'), 'utf8');
+const agentCss = fs.readFileSync(path.join(root, 'public/agent.css'), 'utf8');
 
 function functionSource(name) {
   const start = source.indexOf(`function ${name}(`);
@@ -31,6 +37,27 @@ test('entry page exposes only administrator credential access', () => {
   assert.match(html, /id="admin-file"/);
   assert.doesNotMatch(html, /id="claim"|data-mode="join"|data-mode="resume"/);
   assert.doesNotMatch(source, /api\("claim"|api\("invitations\/preview"/);
+});
+
+test('private-site pages expose POST logout while LAN styles keep it hidden', () => {
+  for (const page of [indexHtml, manageHtml, html]) {
+    assert.match(page, /<form class="site-logout" action="\/auth\/logout" method="post">/);
+    assert.match(page, /退出站点/);
+  }
+  assert.match(siteCss, /body\[data-private-site="true"\] \.site-logout/);
+  assert.match(agentCss, /body\[data-private-site="true"\] \.site-logout/);
+  assert.match(siteCss, /\.site-logout \{ display: none; margin: 0; \}/);
+  assert.match(agentCss, /\.site-logout \{ display: none; margin: 0; \}/);
+});
+
+test('cloud site navigation shows file management and the current site origin', () => {
+  assert.match(indexHtml, /id="manage-link"/);
+  assert.match(appSource, /document\.body\.dataset\.privateSite === "true"/);
+  assert.match(appSource, /manageLink\.textContent = "文件管理 ↗"/);
+  assert.match(html, /class="file-link site-manage-link"/);
+  assert.match(agentCss, /body\[data-private-site="true"\] \.site-manage-link/);
+  assert.match(manageSource, /link\.href = location\.origin/);
+  assert.match(manageSource, /已登录用户可通过此站点地址访问共享文件/);
 });
 
 test('saved non-admin session is not automatically entered into management', () => {

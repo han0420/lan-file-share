@@ -18,7 +18,7 @@ const sharedTextList = document.querySelector("#shared-text-list");
 const sharedTextEmpty = document.querySelector("#shared-text-empty");
 const textCharCount = document.querySelector("#text-char-count");
 const textStatus = document.querySelector("#text-status");
-const maxUploadBytes = 1024 * 1024 * 1024;
+const maxUploadBytes = Number(document.body.dataset.uploadLimit) || 1024 * 1024 * 1024;
 let allFiles = [];
 let incomingFiles = [];
 
@@ -123,7 +123,7 @@ async function sendFilesToHost() {
   for (let index = 0; index < incomingFiles.length; index += 1) {
     const file = incomingFiles[index];
     if (file.size > maxUploadBytes) {
-      failures.push(file.name + "：超过 1 GB 限制");
+      failures.push(file.name + "：超过 " + formatSize(maxUploadBytes) + " 限制");
       continue;
     }
 
@@ -292,7 +292,11 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-if (["localhost", "127.0.0.1", "::1"].includes(window.location.hostname)) {
+const isPrivateSite = document.body.dataset.privateSite === "true";
+if (isPrivateSite) {
+  manageLink.hidden = false;
+  manageLink.textContent = "文件管理 ↗";
+} else if (["localhost", "127.0.0.1", "::1"].includes(window.location.hostname)) {
   manageLink.hidden = false;
 }
 

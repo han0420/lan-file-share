@@ -21,6 +21,11 @@ struct Cli {
 enum Commands {
     /// Start HTTP server
     Serve,
+    /// Start the password-protected owner site behind an HTTPS proxy
+    Private {
+        #[arg(long)]
+        config: std::path::PathBuf,
+    },
     /// Backup data to a timestamped directory
     Backup {
         #[arg(long)]
@@ -57,14 +62,22 @@ async fn shutdown_signal() {
     }
 }
 
-async fn serve() -> Result<()> {
+async fn serve(private_config: Option<std::path::PathBuf>) -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
         .init();
-    let cfg = Config::from_env();
+    let private = private_config
+        .as_deref()
+        .map(lan_file_share::private_site::PrivateSite::load)
+        .transpose()?;
+    let mut cfg = Config::from_env();
+    if private.is_some() {
+        cfg.allow_remote_admin = false;
+        cfg.public_dir = None;
+    }
     let port = cfg.port;
     let host = cfg.host.clone();
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
@@ -83,7 +96,21 @@ async fn serve() -> Result<()> {
             error.message
         )
     })?;
-    let router = build_router(Arc::clone(&state));
+    let mut router = build_router(Arc::clone(&state));
+    if let Some(site) = private {
+        println!(
+            "私有站点已启动，登录入口为 https://{}/auth/login",
+            site.host()
+        );
+        router = site.protect(router);
+    } else {
+        print_local_urls(&state, addr, &host, port);
+    }
+    println!("按 Ctrl+C 停止服务。");
+    run_server(listener, router).await
+}
+
+fn print_local_urls(state: &AppState, addr: SocketAddr, host: &str, port: u16) {
     println!("局域网文件共享服务已启动。");
     let local = if addr.ip().is_unspecified() {
         format!("127.0.0.1:{port}")
@@ -95,7 +122,7 @@ async fn serve() -> Result<()> {
     if state.cfg.allow_remote_admin {
         println!("已开启协作板远程管理。可访问服务的设备可获取管理密钥。");
     }
-    let addresses = http_common::lan_addresses(&host);
+    let addresses = http_common::lan_addresses(host);
     if addr.ip().is_loopback() {
         println!("仅监听本机地址。");
     } else if addresses.is_empty() {
@@ -109,8 +136,9 @@ async fn serve() -> Result<()> {
         println!("同网设备无法连接时，请检查 Windows 防火墙的专用网络权限。");
     }
     println!("共享文件夹：{}", state.cfg.shared_dir.display());
-    println!("按 Ctrl+C 停止服务。");
-    let _ = http_common::method_is_head;
+}
+
+async fn run_server(listener: tokio::net::TcpListener, router: axum::Router) -> Result<()> {
     let (signal_tx, signal_rx) = tokio::sync::oneshot::channel::<()>();
     let graceful = async move {
         shutdown_signal().await;
@@ -135,7 +163,8 @@ async fn serve() -> Result<()> {
 async fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command.unwrap_or(Commands::Serve) {
-        Commands::Serve => serve().await,
+        Commands::Serve => serve(None).await,
+        Commands::Private { config } => serve(Some(config)).await,
         Commands::Backup { dir } => lan_file_share::backup::run_backup(dir).await,
         Commands::Agent { profile, args } => lan_file_share::cli_agent::run(profile, args).await,
         Commands::MigrateNodeData { source } => lan_file_share::migrate::run_migrate(source).await,

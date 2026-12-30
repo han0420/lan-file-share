@@ -1139,6 +1139,7 @@ dependencies = [
  "predicates",
  "rand 0.8.8",
  "reqwest",
+ "ring",
  "rust-embed",
  "serde",
  "serde_json",

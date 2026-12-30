@@ -39,7 +39,8 @@ try {
     [IO.Compression.ZipFile]::CreateFromDirectory($folder, $zip, 'Optimal', $true)
     [IO.File]::Move($zip, $archive, $true)
     $digest = (Get-FileHash -LiteralPath $archive -Algorithm SHA256).Hash.ToLowerInvariant()
-    [IO.File]::WriteAllText("$archive.sha256", "$digest  $name.zip" + [Environment]::NewLine, [Text.Encoding]::ASCII)
+    # macOS shasum -c treats a carriage return as part of the ZIP filename.
+    [IO.File]::WriteAllText("$archive.sha256", "$digest  $name.zip`n", [Text.Encoding]::ASCII)
     Write-Host "$digest  $name.zip"
 } finally {
     if ($staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }

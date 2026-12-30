@@ -131,17 +131,9 @@ jobs:
           compression-level: 0
           overwrite: true
 
-  macos:
+  macos-intel:
     needs: version
-    strategy:
-      fail-fast: false
-      matrix: &macs
-        include:
-          - arch: arm64
-            runner: macos-26
-          - arch: x86_64
-            runner: macos-26-intel
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26-intel
     timeout-minutes: 35
     env:
       LAN_FILE_SHARE_BUILD_VERSION: ${{ needs.version.outputs.version }}
@@ -150,35 +142,43 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - name: Build the native macOS binary
+      - name: Build the native Intel binary
         run: |
           cargo build --release --locked --bin lan-file-share
-          lipo target/release/lan-file-share -verify_arch ${{ matrix.arch }}
+          lipo target/release/lan-file-share -verify_arch x86_64
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: slice-${{ matrix.arch }}
+          name: slice-x86_64
           path: target/release/lan-file-share
           if-no-files-found: error
           overwrite: true
 
+  # Keep all Apple Silicon work on one runner to avoid repeated capacity queues.
   dmg:
-    needs: [version, macos]
-    runs-on: macos-26
-    timeout-minutes: 15
+    needs: [version, macos-intel]
+    runs-on: macos-15
+    timeout-minutes: 35
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      LAN_FILE_SHARE_BUILD_VERSION: ${{ needs.version.outputs.version }}
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: slice-*
-          path: slices
+          name: slice-x86_64
+          path: intel
+      - name: Build the native Apple Silicon binary
+        run: |
+          cargo build --release --locked --bin lan-file-share
+          lipo target/release/lan-file-share -verify_arch arm64
       - name: Package the Universal app and DMG
         run: |
-          chmod +x slices/*/lan-file-share
-          bash scripts/package-macos.sh slices/slice-arm64/lan-file-share slices/slice-x86_64/lan-file-share "$VERSION"
+          chmod +x intel/lan-file-share
+          bash scripts/package-macos.sh target/release/lan-file-share intel/lan-file-share "$LAN_FILE_SHARE_BUILD_VERSION"
+      - name: Mount and test the DMG on Apple Silicon
+        run: bash scripts/test-macos-release.sh "dist/lan-file-share-v$LAN_FILE_SHARE_BUILD_VERSION-macos-universal.dmg" "$LAN_FILE_SHARE_BUILD_VERSION" --test-launcher
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: package-macos
@@ -187,12 +187,9 @@ jobs:
           compression-level: 0
           overwrite: true
 
-  test-dmg:
+  test-dmg-intel:
     needs: [version, dmg]
-    strategy:
-      fail-fast: false
-      matrix: *macs
-    runs-on: ${{ matrix.runner }}
+    runs-on: macos-26-intel
     timeout-minutes: 12
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -204,11 +201,11 @@ jobs:
         with:
           name: package-macos
           path: dist
-      - name: Mount and test the DMG on the native CPU
+      - name: Mount and test the same DMG on Intel
         run: bash scripts/test-macos-release.sh "dist/lan-file-share-v$VERSION-macos-universal.dmg" "$VERSION" --test-launcher
 
   assemble:
-    needs: [version, tests, windows, linux, test-dmg]
+    needs: [version, tests, windows, linux, test-dmg-intel]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -271,13 +268,15 @@ jobs:
           title="LAN File Share $tag"
           flags=()
           if [[ "$tag" == *-* ]]; then flags+=(--prerelease); fi
-          if gh release view "$tag" --json isDraft,name,targetCommitish,author > "$RUNNER_TEMP/previous.json"; then
+          if gh release view "$tag" --json isDraft,name,body,author > "$RUNNER_TEMP/previous.json"; then
             # Resume only this bot's draft for the same tag and commit, never overwrite a published release.
-            jq -e --arg title "$title" --arg sha "$COMMIT" \
-              '.isDraft and .name == $title and .targetCommitish == $sha and .author.login == "github-actions[bot]"' \
+            jq -e --arg title "$title" --arg source "$GITHUB_SERVER_URL/$GH_REPO/tree/$COMMIT" \
+              '.isDraft and .name == $title and .author.login == "github-actions[bot]" and (.body | contains($source))' \
               "$RUNNER_TEMP/previous.json" >/dev/null
           else
-            gh release create "$tag" --draft --verify-tag --target "$COMMIT" --title "$title" \
+            # The tag already exists. Supplying --target here would make GitHub check
+            # workflow edit permissions if main changes while the builds are running.
+            gh release create "$tag" --draft --verify-tag --title "$title" \
               --notes-file RELEASE.md "${flags[@]}"
           fi
           assets=(*.zip *.dmg *.tar.gz *.sha256 SHA256SUMS)

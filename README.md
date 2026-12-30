@@ -214,6 +214,8 @@ git push origin v0.1.3
 
 工作流运行 Rust 和前端测试，在 Windows、Linux 两种架构以及 Apple 芯片和 Intel Mac 上验证实际发布包。测试包括启动、中文路径、文件收发、重名处理和管理权限。仅在所有检查通过后生成校验文件、签发构建来源证明并上传到 GitHub Releases。发布前会再次核对标签指向与附件校验值。已公开的版本不会被覆盖。
 
+如果标签构建仅因 GitHub 未能分配 Apple 芯片 Mac 而中断，[自动重试工作流](https://github.com/han0420/lan-file-share/actions/workflows/retry-mac-runner.yml) 会重新请求该任务和后续步骤，最多重试两次。编译或测试失败、手动取消、手动试跑均不会触发自动重试。
+
 ## 许可证
 
 本项目采用 MIT 许可证，详见 [LICENSE](LICENSE)。

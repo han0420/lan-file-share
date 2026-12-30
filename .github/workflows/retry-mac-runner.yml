@@ -1,0 +1,50 @@
+name: Retry unavailable Mac runner
+
+on:
+  workflow_run:
+    workflows: ['Cross-platform release']
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  retry:
+    # Never check out a tag or run project code with this token.
+    if: >-
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.path == '.github/workflows/release.yml' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      startsWith(github.event.workflow_run.head_branch, 'v') &&
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.run_attempt < 3
+    permissions:
+      actions: write
+      checks: read
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Retry only an unassigned Mac packaging job
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+        run: |
+          repo="repos/$GITHUB_REPOSITORY"
+          run="$repo/actions/runs/$RUN_ID"
+          # Fail closed on other failures, user cancellations, or jobs that actually started.
+          job=$(gh api "$run/attempts/$ATTEMPT/jobs?per_page=100" --jq '
+            [.jobs[] | select(.conclusion != "success" and .conclusion != "skipped")] |
+            select(length == 1) | .[0] |
+            select(.name == "dmg" and .conclusion == "cancelled" and
+                   (.steps | length) == 0 and (.runner_name // "") == "" and
+                   any(.labels[]; startswith("macos-"))) | .id')
+          [[ "$job" =~ ^[0-9]+$ ]] || exit 0
+          annotations=$(gh api "$repo/check-runs/$job/annotations")
+          jq -e 'any(.[]; .annotation_level == "failure" and
+            (.message | startswith("The job was not acquired by Runner of type hosted")))' \
+            <<< "$annotations" >/dev/null || exit 0
+          # Don't retry a stale event after the owner has already started another attempt.
+          current=$(gh api "$run" --jq 'select(.status == "completed" and .conclusion == "failure") | .run_attempt')
+          [[ "$current" == "$ATTEMPT" ]] || exit 0
+          gh api --method POST "$repo/actions/jobs/$job/rerun"

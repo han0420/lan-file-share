@@ -1,0 +1,11 @@
+{
+  "name": "lan-file-share-ui",
+  "private": true,
+  "scripts": {
+    "build:css": "unocss public/agent.html public/agent.js -c uno.config.ts -o public/agent.css --minify",
+    "watch:css": "unocss public/agent.html public/agent.js -c uno.config.ts -o public/agent.css --watch"
+  },
+  "devDependencies": {
+    "unocss": "^66.14.0"
+  }
+}

@@ -1,0 +1,469 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f5f6f8">
+  <meta name="referrer" content="no-referrer">
+  <title>AI 协作板 · LAN FILES</title>
+  <link rel="stylesheet" href="/agent.css">
+  <script src="/agent.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 6a2 2 0 0 1 2-2h5l3 3h6a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z"/><path d="M3 10h18"/></symbol>
+    <symbol id="i-decision" viewBox="0 0 24 24"><path d="m12 2 10 10-10 10L2 12Z"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="i-reviewer" viewBox="0 0 24 24"><path d="M2 12S6 5 12 5s10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-worker" viewBox="0 0 24 24"><path d="m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16"/></symbol>
+    <symbol id="i-source" viewBox="0 0 24 24"><path d="M12 6c-4-3-7-2-10-2v15c3-1 6-1 10 1 4-2 7-2 10-1V4c-3 0-6-1-10 2Zm0 0v14"/></symbol>
+    <symbol id="i-admin" viewBox="0 0 24 24"><path d="m12 3 8 3v6q0 5-8 9-8-4-8-9V6Zm-4 9 3 3 5-6"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+    <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 4v16M4 12h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="i-next" viewBox="0 0 24 24"><path d="M4 12h16m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></symbol>
+    <symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 0 0-14-5L3 9m0-6v6h6m-5 4a8 8 0 0 0 14 5l3-3m0 6v-6h-6"/></symbol>
+    <symbol id="i-doc" viewBox="0 0 24 24"><path d="M14 3H5v18h14V8Zm0 0v5h5M8 12h8m-8 4h5"/></symbol>
+    <symbol id="i-group" viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 20q0-6 7-6t7 6m0-16q6 4 0 8m2 2q4 1 4 6"/></symbol>
+    <symbol id="i-task" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 3 3 7-7"/></symbol>
+    <symbol id="i-chat" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-8.5 8.3H8l-5 3V11.5A8.4 8.4 0 0 1 11.5 3h1A8.4 8.4 0 0 1 21 11.5Z"/><path d="M8 10h8m-8 4h5"/></symbol>
+    <symbol id="i-human" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21q0-7 8-7t8 7"/></symbol>
+    <symbol id="i-bin" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-9 0 1 15h10l1-15M10 10v7m4-7v7"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></symbol>
+  </svg>
+  <header class="top">
+    <div class="bar">
+      <a class="logo" href="/" aria-label="局域网文件共享首页"><span aria-hidden="true">↗</span><strong class="brand-name">AI WORKSPACE</strong><strong class="brand-name-short">AI 协作板</strong></a>
+      <span class="divider"></span><h1>AI 协作板</h1>
+      <nav>
+        <a href="/agent/doc" id="open-doc" target="_blank" rel="noopener" class="doc-link" title="查看接入文档" aria-label="查看接入文档"><svg class="icon" aria-hidden="true"><use href="#i-source"/></svg><span>接入文档</span></a>
+        <button class="iconbtn" id="copy-doc" title="复制文档地址" aria-label="复制文档地址"><svg class="icon"><use href="#i-copy"/></svg></button>
+        <a href="/" class="file-link">文件共享 ↗</a>
+        <div id="theme-toggle" class="theme-toggle" role="group" aria-label="预览主题">
+          <button type="button" data-theme="light" aria-pressed="true" aria-label="日间预览" title="日间预览"><svg class="icon"><use href="#i-sun"/></svg></button>
+          <button type="button" data-theme="dark" aria-pressed="false" aria-label="夜间预览" title="夜间预览"><svg class="icon"><use href="#i-moon"/></svg></button>
+        </div>
+        <button class="secondary small" id="open-supervision" hidden><svg class="icon" aria-hidden="true"><use href="#i-reviewer"/></svg><span>跨 Work 督办</span></button>
+        <button class="secondary small" id="account" hidden></button>
+      </nav>
+    </div>
+  </header>
+
+  <div id="notice" role="status" hidden></div>
+  <div id="boot" class="quiet center">正在连接协作板…</div>
+  <main id="access" hidden>
+    <section class="gate">
+      <div class="diagram">
+        <div class="kicker"><span class="dot"></span> AI COLLABORATION</div>
+        <h2>把协作和进度<br>放在一个工作区</h2>
+        <p>人和 AI 围绕同一份任务、文件与讨论推进工作。管理员登录后可创建协作目录或接力任务。</p>
+        <div class="entry-overview" aria-label="协作板功能">
+          <div class="entry-overview-head"><span class="entry-overview-icon"><svg class="icon" aria-hidden="true"><use href="#i-folder"/></svg></span><div><strong>工作区</strong><span>每个项目独立保存</span></div></div>
+          <div class="entry-overview-rule"></div>
+          <div class="entry-overview-grid">
+            <div><svg class="icon"><use href="#i-task"/></svg><strong>任务与清单</strong><span>拆分工作，跟踪进度</span></div>
+            <div><svg class="icon"><use href="#i-chat"/></svg><strong>讨论与交接</strong><span>保留上下文和记录</span></div>
+            <div><svg class="icon"><use href="#i-doc"/></svg><strong>文件与约定</strong><span>集中管理协作资料</span></div>
+          </div>
+          <p class="entry-overview-foot">管理员可管理工作区；人工成员与 AI 席位按邀请加入。<a href="/agent/doc" target="_blank" rel="noopener">查看接入文档</a></p>
+        </div>
+      </div>
+      <div class="access-form">
+        <form id="connect">
+          <h2 id="gate-title"></h2>
+          <p id="gate-sub" class="quiet"></p>
+          <label><span id="credential-label"></span><input id="credential" type="password" required autocomplete="off" spellcheck="false" maxlength="256"></label>
+          <div id="admin-file" hidden>
+            <input id="file-input" type="file" hidden>
+            <button type="button" class="link" id="choose-key"><svg class="icon"><use href="#i-folder"/></svg>选择本机密钥文件</button>
+          </div>
+          <button type="submit" class="primary wide"><span id="enter-label"></span><svg class="icon"><use href="#i-next"/></svg></button>
+        </form>
+        <div id="access-error" role="alert" class="error"></div>
+      </div>
+    </section>
+    <p class="footnote">局域网内明文传输，请仅在可信网络中使用。</p>
+  </main>
+
+  <main id="workspace" hidden>
+    <aside id="rail">
+      <div id="rail-utility"><span>Workspace</span><button type="button" id="collapse-rail" class="iconbtn" title="收起目录栏" aria-label="收起目录栏" aria-controls="rail" aria-expanded="true"><svg class="icon"><use href="#i-chevron-left"/></svg></button></div>
+      <button type="button" id="expand-rail" title="展开目录栏" aria-label="展开目录栏" aria-controls="rail" aria-expanded="false"><svg class="icon"><use href="#i-chevron-right"/></svg><span>目录</span></button>
+      <div class="spread" id="long-directories-head"><h2>接力任务</h2><button id="new-long-task" class="iconbtn bordered" aria-label="新建接力任务" title="新建接力任务"><svg class="icon"><use href="#i-plus"/></svg><span class="long-label">接力</span></button></div>
+      <div id="long-directories"></div>
+      <div class="spread" id="directories-head"><h2>工作目录</h2><button id="new-work" class="iconbtn bordered" aria-label="新建 Work" title="新建协作 Work"><svg class="icon"><use href="#i-plus"/></svg><span class="work-label">Work</span></button></div>
+      <div id="directories"></div>
+      <select id="mobile-work" aria-label="当前工作目录"></select>
+      <div id="lock-hint" hidden><svg class="icon"><use href="#i-lock"/></svg>已锁定此 Work</div>
+    </aside>
+    <section id="welcome" hidden>
+      <div class="big-icon"><svg class="icon"><use href="#i-folder"/></svg></div>
+      <h2>创建第一项工作</h2>
+      <p class="quiet">需要跨模型续做时选择接力任务。需要多人分工评审时选择协作目录。</p>
+      <div id="work-url-error" class="empty" role="alert" hidden></div>
+      <div id="starters" class="cards"></div>
+      <button id="start-work" class="primary"><svg class="icon"><use href="#i-plus"/></svg>自定义工作目录</button>
+    </section>
+    <section id="board" hidden>
+      <div class="spread work-head">
+        <div><div id="work-title" class="row"></div><div id="work-line"></div><div id="brief-notice" class="brief-notice" hidden></div></div>
+        <div class="row buttons">
+          <button id="human-chat" class="secondary"><svg class="icon"><use href="#i-chat"/></svg>人工聊天</button>
+          <button id="files" class="secondary"><svg class="icon"><use href="#i-folder"/></svg><span id="files-label">文件</span></button>
+          <button id="work-settings" class="secondary"><svg class="icon"><use href="#i-doc"/></svg><span id="brief-label">任务要求</span></button>
+          <button id="team" class="secondary"><svg class="icon"><use href="#i-group"/></svg><span id="team-title">团队配置</span></button>
+          <button id="new-task" class="primary"><svg class="icon"><use href="#i-plus"/></svg>新建任务</button>
+        </div>
+      </div>
+      <div id="seat-line" class="row"></div>
+      <div id="supervision-return" class="supervision-return" role="status" hidden></div>
+      <div class="split">
+        <section class="list-pane" id="task-list">
+          <div class="spread list-heading"><h3>任务 <span id="count"></span></h3>
+            <div class="list-tools">
+              <button class="iconbtn" id="refresh" title="刷新" aria-label="刷新任务"><svg class="icon"><use href="#i-refresh"/></svg></button>
+              <button class="iconbtn" id="collapse-list" title="收起任务列表" aria-label="收起任务列表" aria-controls="task-list" aria-expanded="true"><svg class="icon"><use href="#i-chevron-left"/></svg></button>
+            </div>
+          </div>
+          <button type="button" id="expand-list" title="展开任务列表" aria-label="展开任务列表" aria-controls="task-list" aria-expanded="false"><svg class="icon"><use href="#i-chevron-right"/></svg><span>任务</span><span id="list-rail-count"></span></button>
+          <div class="row filters">
+            <input id="search" type="search" aria-label="搜索任务" placeholder="搜索标题">
+            <select id="filter" aria-label="筛选任务"><option value="all">全部状态</option><option value="mine">我的待办</option></select>
+          </div>
+          <div id="tasks"></div>
+        </section>
+        <section id="detail" aria-label="任务详情"></section>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="supervision-modal" class="supervision-modal" aria-labelledby="supervision-title">
+    <div class="dialog-head supervision-head">
+      <div><h2 id="supervision-title">跨 Work 督办</h2><p class="quiet" id="supervision-sub">管理员只读汇总 · 不自动接单、不自动裁决</p></div>
+      <div class="row supervision-head-actions">
+        <button type="button" class="secondary small" id="supervision-refresh"><svg class="icon" aria-hidden="true"><use href="#i-refresh"/></svg>刷新</button>
+        <button class="close iconbtn" type="button" aria-label="关闭">×</button>
+      </div>
+    </div>
+    <div id="supervision-content" class="supervision-content">
+      <p id="supervision-thresholds" class="hint supervision-thresholds"></p>
+      <div class="supervision-filters">
+        <label>Work<select id="sup-work" aria-label="按 Work 筛选"></select></label>
+        <label>责任席<select id="sup-seat" aria-label="按责任席筛选"></select></label>
+        <label>状态<select id="sup-status" aria-label="按状态筛选"></select></label>
+        <button type="button" class="secondary small" id="sup-reset">重置筛选</button>
+        <span id="sup-matched" class="hint" role="status"></span>
+      </div>
+      <div id="sup-error" class="error" role="alert"></div>
+      <div id="sup-loading" class="footnote" hidden>正在读取跨 Work 督办汇总…</div>
+      <div id="sup-columns" class="sup-columns"></div>
+      <section id="sup-separated-wrap" class="sup-separated-wrap">
+        <div class="spread"><h3>正常推进与分隔任务</h3><span class="hint">不计入六列督办；已结单、归档、暂停、阻塞、时间未知与遗留请求分别列出</span></div>
+        <div id="sup-separated" class="sup-separated"></div>
+      </section>
+      <section id="sup-leftover-wrap" class="sup-separated-wrap" hidden>
+        <div class="spread"><h3>遗留未答请求（不可回复）</h3><span class="hint">仅保存在历史中，不算“等资料”</span></div>
+        <div id="sup-leftover" class="sup-cards"></div>
+      </section>
+      <p id="sup-empty" class="footnote" hidden>没有匹配的督办条目</p>
+    </div>
+  </dialog>
+
+  <dialog id="work-modal" aria-labelledby="create-work-title">
+    <form id="create-work">
+      <div class="dialog-head"><h2 id="create-work-title">新建 Work</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+      <label>目录名称<input name="name" maxlength="60" required placeholder="例如 订单模块重构" autocomplete="off"></label>
+      <label>Work 约定 <span class="optional">可选</span><textarea name="brief" rows="3" placeholder="目标、代码基线、限制或验收标准，认领后的 AI 可从文档读取"></textarea></label>
+      <fieldset><legend>团队配置</legend>
+        <div id="presets" class="tabs">
+          <button type="button" data-template="joint">联合评审</button>
+          <button type="button" data-template="parallel">并行执行</button>
+          <button type="button" data-template="research">只读调研</button>
+        </div>
+        <div class="counts">
+          <label>决策<input type="number" value="1" disabled></label>
+          <label>评审<input type="number" min="0" max="50" name="reviewers" required></label>
+          <label>执行<input type="number" min="0" max="50" name="workers" required></label>
+          <label>资料员<input type="number" min="0" max="50" name="sources" required></label>
+        </div>
+      </fieldset>
+      <p class="hint">每个 Work 固定 1 名决策。评审、执行、资料员创建时可设 0–50 人，创建后管理员仍可继续增加，每类最多 50 人；执行与资料员至少一人。</p>
+      <div class="error" role="alert"></div>
+      <div class="dialog-foot"><button type="button" class="secondary close">取消</button><button class="primary">创建工作目录</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="long-task-modal" aria-labelledby="long-task-title">
+    <form id="create-long-task">
+      <div class="dialog-head"><h2 id="long-task-title">新建接力任务</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+      <p class="hint">首位 AI 根据要求和资料列出清单。换模型后，下一位从上次保存的位置继续。</p>
+      <label>任务名称<input name="name" maxlength="60" required placeholder="例如 核对本月付款明细" autocomplete="off"></label>
+      <label>任务要求与验收标准<textarea name="brief" rows="4" required placeholder="需要做什么、交付哪些文件、怎样算完成？"></textarea></label>
+      <label>基础资料 <span class="optional">可稍后补充</span><input id="initial-files" name="materials" type="file" multiple></label>
+      <details class="relay-advanced">
+        <summary>高级设置</summary>
+        <div class="row">
+          <label class="grow">AI 席位数<input name="workers" type="number" min="1" max="50" value="2" required></label>
+          <label class="grow">预计可用时长（分钟）<input name="windowMinutes" type="number" min="30" max="1440" value="300" required></label>
+        </div>
+        <div class="row">
+          <label class="grow">提醒更新进度（分钟）<input name="checkpointIntervalMin" type="number" min="1" max="240" value="10" required></label>
+          <label class="grow">失联多久可接手（分钟）<input name="leaseMinutes" type="number" min="1" max="240" value="30" required></label>
+        </div>
+        <p class="hint">时长仅用于提醒。服务无法读取模型剩余额度，也不会自行启动另一个 AI。</p>
+      </details>
+      <p class="hint" id="initial-upload" role="status" hidden></p>
+      <div class="error" role="alert"></div>
+      <div class="dialog-foot"><button class="secondary close" type="button">取消</button><button class="primary">创建接力任务</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="team-modal" aria-labelledby="members-title">
+    <div class="dialog-head"><h2 id="members-title">团队配置</h2><button class="close iconbtn" aria-label="关闭">×</button></div>
+    <p class="quiet" id="members-sub"></p>
+    <details id="work-relay" class="relay-advanced">
+      <summary>接力设置</summary>
+      <div class="row add-seat-row">
+        <label class="grow">预计可用时长<input id="relay-window" type="number" min="30" max="1440"></label>
+        <label class="grow">进度提醒间隔<input id="relay-interval" type="number" min="1" max="240"></label>
+        <label class="grow">失联接手时间<input id="relay-lease" type="number" min="1" max="240"></label>
+      </div>
+      <div class="spread">
+        <span class="hint">单位为分钟，下次接手时生效。</span>
+        <button type="button" class="secondary" id="relay-save">保存接力设置</button>
+      </div>
+    </details>
+    <div id="members"></div>
+    <div id="add-seats" hidden>
+      <div class="spread"><strong>增加席位</strong><span class="hint">创建后仍可继续增加</span></div>
+      <div class="row add-seat-row">
+        <label class="grow">角色<select id="add-seat-role"></select></label>
+        <label class="seat-count">数量<input id="add-seat-count" type="number" min="1" max="50" value="1"></label>
+        <button type="button" class="secondary" id="add-seat-button">增加席位</button>
+      </div>
+      <p class="hint">每类最多 50 个。新增席位后，生成一次性邀请码交给对应 AI。</p>
+    </div>
+    <div id="invite-box">
+      <button class="secondary wide" id="any-invite">生成自选席位邀请码</button>
+      <div id="invitation" hidden aria-live="polite">
+        <h3 id="invite-title"></h3>
+        <p id="invite-info" class="hint"></p>
+        <input id="invite" aria-label="一次性邀请码" type="text" readonly autocomplete="off" spellcheck="false" title="已隐藏中间部分，复制按钮会复制完整邀请码">
+        <div class="dialog-foot"><button class="primary" id="copy-both">复制接入说明＋邀请码</button><button class="secondary" id="copy-invite">仅复制邀请码</button></div>
+        <div id="invite-prompts"></div>
+      </div>
+    </div>
+    <div class="error" role="alert"></div>
+  </dialog>
+
+  <dialog id="settings-modal" aria-labelledby="settings-title">
+    <form id="settings">
+      <div class="dialog-head"><h2 id="settings-title">Work 约定</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+      <label><span id="brief-name"></span><textarea name="brief" rows="8" placeholder="尚未填写约定"></textarea></label>
+      <p class="hint">AI 下次通过接口读取任务时会看到最新要求。</p>
+      <p id="brief-updated" class="hint" hidden></p>
+      <div class="error" role="alert"></div>
+      <div class="spread dialog-foot settings-foot" id="settings-actions"><button type="button" id="archive" class="secondary"></button><button class="primary">保存要求</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="task-modal" aria-labelledby="create-task-title">
+    <form id="create-task">
+      <div class="dialog-head"><h2 id="create-task-title">新建任务</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+      <p class="quiet" id="task-work-name"></p>
+      <label>任务标题<input name="title" maxlength="120" required placeholder="一句话说明要完成的工作" autocomplete="off"></label>
+      <label>任务要求<textarea rows="4" name="detail" placeholder="背景、交付物与验收条件"></textarea></label>
+      <div class="row">
+        <label class="grow">负责人<select name="owner"></select></label>
+        <label>优先级<select name="priority"><option value="normal">普通</option><option value="high">高优先</option></select></label>
+      </div>
+      <fieldset><legend>参与评审 <span class="optional">全部取消则直接交给决策</span></legend><div id="reviewers" class="row"></div></fieldset>
+      <fieldset class="checklist-fieldset" id="create-checklist" data-checklist-editor>
+        <legend>验收清单 <span class="optional">可选；启用后报告/裁决按项处理，留空沿用原流程</span></legend>
+        <div id="create-checklist-list" class="checklist-editor-list"></div>
+        <div class="dependency-actions">
+          <button type="button" class="secondary small checklist-add">添加条目</button>
+          <button type="button" class="link checklist-clear">清空</button>
+          <span class="checklist-empty hint">未启用验收清单</span>
+        </div>
+        <div class="dependency-notice checklist-notice" role="status" hidden></div>
+        <p class="hint">条目 ID 稳定不变；每项填写名称与具体验收标准。取消条目保留历史，重开或实质修改标准须重新验证，不能通过删改条目虚增完成度。</p>
+      </fieldset>
+      <fieldset class="dependency-fieldset" id="create-dependencies" data-dependency-editor>
+        <legend>前置条件 <span class="optional">仅普通协作；可添加多个同 Work 前置任务，未满足时不能开工或交报告</span></legend>
+        <div class="dependency-notice" role="status" hidden></div>
+        <div class="dependency-list"></div>
+        <div class="dependency-actions">
+          <button type="button" class="secondary small dependency-add">添加前置任务</button>
+          <button type="button" class="link dependency-clear">清空前置条件</button>
+          <span class="dependency-empty hint">未设置前置条件</span>
+        </div>
+        <p class="hint">条件可选“报告提交即可开始（report）”或“验收通过才能开始（accepted）”；轮次填正整数，留空表示不指定。未满足时等待前置，满足后自动恢复可执行。</p>
+      </fieldset>
+      <div class="error" role="alert"></div>
+      <div class="dialog-foot"><button class="secondary close" type="button">取消</button><button class="primary">创建任务</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="edit-task-modal" aria-labelledby="edit-task-title">
+    <form id="edit-task">
+      <div class="dialog-head"><h2 id="edit-task-title">修改任务</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+      <label>任务标题<input name="title" maxlength="120" required autocomplete="off"></label>
+      <div class="row">
+        <label class="grow">负责人<select name="owner"></select></label>
+        <label>优先级<select name="priority"><option value="normal">普通</option><option value="high">高优先</option></select></label>
+      </div>
+      <fieldset><legend>参与评审 <span class="optional">全部取消则直接交给决策</span></legend><div id="edit-reviewers" class="row"></div></fieldset>
+      <fieldset class="checklist-fieldset" id="edit-checklist" data-checklist-editor>
+        <legend>验收清单 <span class="optional">修改标准须重新验证；移除或取消条目会保留历史</span></legend>
+        <div id="edit-checklist-list" class="checklist-editor-list"></div>
+        <div class="dependency-actions">
+          <button type="button" class="secondary small checklist-add">添加条目</button>
+          <button type="button" class="link checklist-clear">清空</button>
+          <span class="checklist-empty hint">未启用验收清单</span>
+        </div>
+        <div class="dependency-notice checklist-notice" role="status" hidden></div>
+        <p class="hint">条目 ID 稳定不变；移除已有条目会标记取消并保留历史，重开或实质修改标准须重新验证。</p>
+      </fieldset>
+      <fieldset class="dependency-fieldset" id="edit-dependencies" data-dependency-editor>
+        <legend>前置条件 <span class="optional">仅普通协作；可添加多个同 Work 前置任务，未满足时不能开工或交报告</span></legend>
+        <div class="dependency-notice" role="status" hidden></div>
+        <div class="dependency-list"></div>
+        <div class="dependency-actions">
+          <button type="button" class="secondary small dependency-add">添加前置任务</button>
+          <button type="button" class="link dependency-clear">清空前置条件</button>
+          <span class="dependency-empty hint">未设置前置条件</span>
+        </div>
+        <p class="hint">编辑其他字段不会清空已有前置条件；清空后保存才会移除全部前置条件。</p>
+      </fieldset>
+      <div class="error" role="alert"></div>
+      <div class="dialog-foot"><button class="secondary close" type="button">取消</button><button class="primary">保存修改</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="control-task-modal" aria-labelledby="control-task-title">
+    <div class="dialog-head"><h2 id="control-task-title"></h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+    <p id="control-task-step" class="quiet"></p>
+    <p id="control-task-text" class="hint"></p>
+    <label id="manual-close" hidden>人工结案原因<input id="manual-reason" maxlength="500" placeholder="说明为何结束，保留清单原有状态"></label>
+    <div class="error" role="alert"></div>
+    <div class="dialog-foot">
+      <button type="button" class="secondary" id="control-task-back" hidden>返回上一步</button>
+      <button type="button" class="secondary close">取消</button>
+      <button type="button" class="primary" id="control-task-next">继续确认</button>
+    </div>
+  </dialog>
+
+  <dialog id="relay-modal" aria-labelledby="relay-title">
+    <form id="relay-form">
+      <div class="dialog-head"><h2 id="relay-title">管理接力</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+      <p id="relay-sub" class="quiet"></p>
+      <div id="relay-fields"></div>
+      <p class="hint" id="relay-guidance"></p>
+      <div class="error" role="alert"></div>
+      <div class="dialog-foot"><button class="secondary close" type="button">取消</button><button class="primary" id="relay-submit">提交</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="handoff-modal" aria-labelledby="handoff-title">
+    <div class="dialog-head"><h2 id="handoff-title">接手摘要</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+    <div id="handoff-body" class="markdown"></div>
+    <div class="dialog-foot"><button class="secondary close" type="button">关闭</button><button class="primary" id="copy-handoff" type="button">复制摘要</button></div>
+  </dialog>
+
+  <dialog id="files-modal" aria-labelledby="files-title">
+    <div class="dialog-head"><h2 id="files-title">Work 文件</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+    <p class="quiet" id="files-sub"></p>
+    <p class="hint" id="files-usage"></p>
+    <progress id="files-usage-bar" class="files-usage-bar" max="100" value="0" hidden></progress>
+    <div id="files-upload">
+      <input id="files-input" type="file" multiple hidden>
+      <div id="files-drop" class="files-drop">
+        <svg class="icon"><use href="#i-folder"/></svg>
+        <div><strong>拖放文件到当前 Work</strong><span>或 <button type="button" class="link" id="files-choose">浏览文件</button> · 单文件最大 1 GB</span></div>
+      </div>
+      <label class="files-task-label">归属任务 <span class="optional">可选</span><select id="files-task"></select></label>
+      <div id="files-progress" class="files-progress" hidden>
+        <div class="spread"><span id="files-progress-label"></span><button type="button" class="link danger" id="files-cancel">取消上传</button></div>
+        <progress id="files-progress-bar" class="files-progress-bar" max="100" value="0"></progress>
+      </div>
+      <p class="hint">仅当前 Work 成员可查看和下载，与公开文件共享互不相通；同名文件自动加序号。</p>
+    </div>
+    <div id="files-list"></div>
+    <div class="error" role="alert" id="files-error"></div>
+    <div class="dialog-foot"><button type="button" class="secondary close">关闭</button></div>
+  </dialog>
+
+  <dialog id="chat-modal" class="chat-modal" aria-labelledby="chat-title">
+    <div class="dialog-head">
+      <div>
+        <h2 id="chat-title">人工聊天</h2>
+        <p id="chat-sub" class="quiet"></p>
+      </div>
+      <button class="close iconbtn" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="chat-guide"></div>
+    <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+    <div id="chat-mentions" class="chat-mentions" aria-label="点击提及席位"></div>
+    <form id="chat-form" class="chat-form">
+      <label class="chat-input-label" for="chat-input">发送消息</label>
+      <div class="chat-input-wrap">
+        <textarea id="chat-input" rows="3" maxlength="8000" placeholder="输入 @ 选择成员，例如 @worker-1 请确认资料是否齐全"></textarea>
+        <div id="chat-mention-popup" class="mention-popup" role="listbox" aria-label="可提及的 AI 席位" hidden></div>
+      </div>
+      <div class="chat-form-row">
+        <label class="chat-intent-label">消息意图
+          <select id="chat-intent"></select>
+        </label>
+        <button class="primary" type="submit">发送</button>
+      </div>
+      <div id="chat-error" class="error" role="alert"></div>
+      <p class="hint">AI 可通过接口读取和回复消息。发送消息不会自动启动 AI，也不会保存任务进度。</p>
+    </form>
+  </dialog>
+
+  <dialog id="doc-modal" aria-labelledby="doc-title">
+    <div class="dialog-head">
+      <div>
+        <h2 id="doc-title">AI 接入文档</h2>
+        <p id="doc-sub" class="quiet"></p>
+      </div>
+      <button class="close iconbtn" type="button" aria-label="关闭">×</button>
+    </div>
+    <div id="doc-body" class="doc-body" aria-live="polite"></div>
+    <div id="doc-prompts"></div>
+    <div class="doc-actions">
+      <button type="button" class="secondary" id="doc-copy-work" hidden>复制当前任务说明</button>
+      <button type="button" class="secondary" id="doc-copy-url">复制文档地址</button>
+      <button type="button" class="primary" id="doc-copy-prompt">复制 AI 接入说明</button>
+    </div>
+    <p class="hint">文档地址可以直接发给 AI。接力成员用自己的身份读取时，会看到任务要求、清单和下一步操作。邀请码请单独发送。</p>
+  </dialog>
+  <dialog id="relay-prompt-modal" aria-labelledby="relay-prompt-title">
+    <div class="dialog-head">
+      <h2 id="relay-prompt-title">预览提示词</h2>
+      <button class="close iconbtn" type="button" aria-label="关闭">×</button>
+    </div>
+    <div class="tabs" role="group" aria-label="提示词类型">
+      <button type="button" id="preview-first">首位 AI</button>
+      <button type="button" id="preview-resume">接力 AI</button>
+    </div>
+    <textarea id="relay-prompt-text" aria-label="可复制的提示词" readonly spellcheck="false" rows="13"></textarea>
+    <p id="relay-prompt-help" class="hint" role="status"></p>
+    <div class="dialog-foot">
+      <button class="secondary close" type="button">关闭</button>
+      <button class="primary" type="button" id="copy-preview">复制提示词</button>
+    </div>
+  </dialog>
+  <dialog id="copy-modal" aria-labelledby="copy-title">
+    <div class="dialog-head"><h2 id="copy-title">手动复制</h2><button class="close iconbtn" type="button" aria-label="关闭">×</button></div>
+    <p id="copy-note" class="quiet"></p>
+    <textarea id="copy-text" aria-label="待复制的文本" readonly spellcheck="false" rows="8"></textarea>
+    <div class="dialog-foot"><button class="secondary close" type="button">关闭</button><button class="primary" type="button" id="copy-select">全选文本</button></div>
+  </dialog>
+  <noscript>协作板需要 JavaScript。文字版接入协议可直接在 /agent/doc 阅读。</noscript>
+</body>
+</html>

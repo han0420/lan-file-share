@@ -1,0 +1,205 @@
+:root {
+  color-scheme: light;
+  --paper: #f2f2ed;
+  --surface: #fbfbf8;
+  --raised: #ffffff;
+  --sunken: #e9e9e2;
+  --soft: #e7e7df;
+  --ink: #151619;
+  --ink-2: #3d4046;
+  --muted: #5d6169;
+  --faint: #7e828a;
+  --line: #dedfd7;
+  --line-strong: #c4c6bc;
+  --accent: #2456d6;
+  --accent-strong: #1b46b8;
+  --accent-soft: #e8edff;
+  --accent-line: #c1ceff;
+  --danger: #b42318;
+  --danger-soft: #fdecea;
+  --ok: #0f7a4d;
+  --ok-soft: #e6f5ee;
+  --warn: #8a5a00;
+  --warn-soft: #faf0db;
+  --primary: #17181b;
+  --primary-ink: #fbfbf8;
+  --role-decision: #2456d6;
+  --role-decision-soft: #e8edff;
+  --role-reviewer: #475569;
+  --role-reviewer-soft: #e8ecf1;
+  --role-worker: #0e7490;
+  --role-worker-soft: #e4f4f7;
+  --role-source: #9a5b00;
+  --role-source-soft: #f8eedc;
+  --role-human: #0f766e;
+  --role-human-soft: #e2f4f1;
+  --role-admin: #5b5f68;
+  --role-admin-soft: #eceef1;
+  --shadow-dialog: 0 24px 64px rgba(15, 18, 22, 0.18), 0 2px 8px rgba(15, 18, 22, 0.08);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", "Cascadia Code", ui-monospace, Menlo, Consolas, monospace;
+  --font-display: "New York", "Songti SC", "Noto Serif SC", "Source Han Serif SC", Georgia, serif;
+  --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #0b0c0e;
+  --surface: #111316;
+  --raised: #17191d;
+  --sunken: #08090a;
+  --soft: #1b1d21;
+  --ink: #eff0f2;
+  --ink-2: #b7bbc3;
+  --muted: #9aa0a9;
+  --faint: #7d838d;
+  --line: #24262b;
+  --line-strong: #35383e;
+  --accent: #83a8ff;
+  --accent-strong: #a3bcff;
+  --accent-soft: #12203a;
+  --accent-line: #29436f;
+  --danger: #ff8a80;
+  --danger-soft: #2b1414;
+  --ok: #6ee7b7;
+  --ok-soft: #0f2a21;
+  --warn: #f5c56b;
+  --warn-soft: #2b2210;
+  --primary: #eff0f2;
+  --primary-ink: #0b0c0e;
+  --role-decision: #93b2ff;
+  --role-decision-soft: #16223b;
+  --role-reviewer: #a8b4c4;
+  --role-reviewer-soft: #1c2229;
+  --role-worker: #67d2e5;
+  --role-worker-soft: #10252a;
+  --role-source: #e8b45f;
+  --role-source-soft: #2a2110;
+  --role-human: #5eead4;
+  --role-human-soft: #102521;
+  --role-admin: #aeb4bd;
+  --role-admin-soft: #1d2025;
+  --shadow-dialog: 0 32px 80px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+}
+
+* { box-sizing: border-box; }
+[hidden], .symbols { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  min-width: 320px;
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+button, input, textarea, select { font: inherit; color: inherit; }
+button { padding: 0; border: 0; background: none; cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: 0.45; }
+a { color: inherit; text-decoration: none; }
+h1, h2, h3, h4, p { margin: 0; }
+ul, ol { margin: 0; padding-left: 18px; }
+img, svg { display: block; }
+pre, code { font-family: var(--font-mono); }
+
+.icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+::selection { background: var(--accent); color: #fff; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  border: 3px solid transparent;
+  border-radius: 10px;
+  background: var(--line-strong);
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover { background: var(--faint); background-clip: padding-box; }
+
+dialog:not([open]) { display: none !important; }
+dialog::backdrop { background: rgba(7, 9, 12, 0.55); }
+[data-theme="dark"] dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+
+@keyframes ui-in {
+  from { opacity: 0; transform: translateY(6px) scale(0.995); }
+  to { opacity: 1; transform: none; }
+}
+html.theme-transition *, html.theme-transition *::before, html.theme-transition *::after {
+  transition: background-color 0.18s var(--ease), border-color 0.18s var(--ease), color 0.18s var(--ease), fill 0.18s var(--ease), stroke 0.18s var(--ease) !important;
+}
+button, a, .directory, .task-row, .seat, .member, .file-item, .task-file, .starter { -webkit-tap-highlight-color: transparent; }
+button:active:not(:disabled), a:active { transform: translateY(1px); }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes ui-fade {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+/* ---------- DSH-inspired neutral workspace palette ---------- */
+:root {
+  color-scheme: light;
+  --paper: #f5f6f8;
+  --surface: #ffffff;
+  --raised: #ffffff;
+  --sunken: #f7f8fa;
+  --soft: #eef1f5;
+  --ink: #10131a;
+  --ink-2: #3b4452;
+  --muted: #667085;
+  --faint: #8c95a4;
+  --line: #e7eaf0;
+  --line-strong: #d3d9e2;
+  --accent: #3867e8;
+  --accent-strong: #2854c9;
+  --accent-soft: #edf2ff;
+  --accent-line: #c9d8ff;
+  --primary: #14161b;
+  --primary-ink: #ffffff;
+  --font-display: var(--font-sans);
+  --shadow-dialog: 0 24px 64px rgba(15, 18, 22, 0.14), 0 2px 8px rgba(15, 18, 22, 0.05);
+}
+[data-theme="dark"] {
+  color-scheme: dark;
+  --paper: #131417;
+  --surface: #191b20;
+  --raised: #1f2228;
+  --sunken: #101215;
+  --soft: #23262d;
+  --ink: #f2f4f8;
+  --ink-2: #bcc4d0;
+  --muted: #98a1b0;
+  --faint: #778090;
+  --line: #2b2f38;
+  --line-strong: #3d4450;
+  --accent: #82a7ff;
+  --accent-strong: #a3bdff;
+  --accent-soft: #17233b;
+  --accent-line: #2d4773;
+  --primary: #f2f4f8;
+  --primary-ink: #131417;
+  --shadow-dialog: 0 32px 80px rgba(0, 0, 0, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
+}

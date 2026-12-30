@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f5f7">
+    <title>文件管理 · 局域网文件共享</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="打开下载页">
+          <span class="brand-mark" aria-hidden="true">↗</span>
+          <span>LAN FILES</span>
+        </a>
+        <a class="quiet-link" href="/">下载页 <span aria-hidden="true">↗</span></a>
+      </header>
+
+      <main class="manage-main">
+        <section class="hero manage-hero">
+          <p class="eyebrow"><span class="status-dot"></span> LOCAL ADMIN</p>
+          <h1>管理共享文件</h1>
+          <p class="hero-copy">添加共享资料，也可以查看其他设备发来的文件。</p>
+        </section>
+
+        <section class="network-card">
+          <div class="network-copy">
+            <p class="section-kicker">分享给局域网内的人</p>
+            <h2>下载地址</h2>
+            <p>把地址发给同一局域网的设备，在浏览器打开即可下载。</p>
+            <p id="storage-summary" class="storage-note">存储用量读取中…</p>
+          </div>
+          <div id="network-addresses" class="address-list">
+            <span class="muted">正在获取本机地址…</span>
+          </div>
+        </section>
+
+        <section class="library-card manage-library text-admin-card" aria-labelledby="text-admin-title">
+          <div class="library-heading">
+            <div>
+              <p class="section-kicker">局域网文字剪贴板</p>
+              <h2 id="text-admin-title">共享文字</h2>
+            </div>
+            <div class="heading-actions">
+              <span class="file-count" id="text-admin-count">读取中</span>
+              <button class="remove-all-button" id="clear-texts" type="button" disabled>全部删除</button>
+            </div>
+          </div>
+          <p class="inbox-description">这些文字对局域网访问者可见；可复制或从共享板删除。</p>
+          <div id="text-admin-list" class="shared-text-list" aria-live="polite">
+            <div class="loading-state"><span class="spinner"></span>正在读取共享文字…</div>
+          </div>
+          <div id="text-admin-empty" class="empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true">“ ”</span>
+            <h3>还没有共享文字</h3>
+            <p>在下载页发布文字后，会显示在这里。</p>
+          </div>
+          <div id="text-admin-error" class="error-state" hidden></div>
+        </section>
+
+        <section class="upload-card">
+          <div class="section-title-row">
+            <div>
+              <p class="section-kicker">添加内容</p>
+              <h2>选择要共享的文件</h2>
+            </div>
+            <span class="size-note">单个文件最大 1 GB</span>
+          </div>
+          <label class="drop-zone" id="drop-zone">
+            <input id="file-input" type="file" multiple>
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <span class="drop-title">拖放文件到这里</span>
+            <span class="drop-copy">或 <span class="choose-link">浏览文件</span>，支持一次选择多个</span>
+          </label>
+          <div class="selection-row">
+            <span id="selection-label">尚未选择文件</span>
+            <button class="primary-button" id="upload-button" type="button" disabled>添加到共享区 <span aria-hidden="true">→</span></button>
+          </div>
+          <div id="upload-status" class="notice" role="status" hidden></div>
+        </section>
+
+        <section class="library-card manage-library" aria-labelledby="manage-list-title">
+          <div class="library-heading">
+            <div>
+              <p class="section-kicker">当前内容</p>
+              <h2 id="manage-list-title">共享文件</h2>
+            </div>
+            <div class="heading-actions">
+              <span class="file-count" id="file-count">读取中</span>
+              <button class="remove-all-button" id="clear-files" type="button" disabled>全部删除</button>
+            </div>
+          </div>
+          <div id="file-list" class="file-list" aria-live="polite">
+            <div class="loading-state"><span class="spinner"></span>正在读取共享文件…</div>
+          </div>
+          <div id="empty-state" class="empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true">▤</span>
+            <h3>共享区还是空的</h3>
+            <p>从上方添加文件后，局域网设备就可以下载。</p>
+          </div>
+          <div id="error-state" class="error-state" hidden></div>
+        </section>
+
+        <section class="library-card manage-library inbox-library" aria-labelledby="inbox-list-title">
+          <div class="library-heading">
+            <div>
+              <p class="section-kicker">主机收件箱</p>
+              <h2 id="inbox-list-title">收到的文件</h2>
+            </div>
+            <div class="heading-actions">
+              <span class="file-count" id="inbox-count">读取中</span>
+              <button class="remove-all-button" id="clear-inbox" type="button" disabled>全部删除</button>
+            </div>
+          </div>
+          <p class="inbox-description">局域网用户从下载页发送的文件只在本机可见，不会对外共享。</p>
+          <div class="inbox-tools">
+            <label class="cleanup-label" for="inbox-age">清理早于</label>
+            <select id="inbox-age">
+              <option value="7">7 天</option>
+              <option value="30" selected>30 天</option>
+              <option value="90">90 天</option>
+              <option value="180">180 天</option>
+            </select>
+            <span class="cleanup-label">未修改的收件箱文件</span>
+            <button class="remove-all-button" id="cleanup-inbox" type="button" disabled>清理旧文件</button>
+          </div>
+          <div id="inbox-list" class="file-list" aria-live="polite">
+            <div class="loading-state"><span class="spinner"></span>正在读取收件箱…</div>
+          </div>
+          <div id="inbox-empty" class="empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true">↓</span>
+            <h3>收件箱还是空的</h3>
+            <p>有人发送文件后，会显示在这里。</p>
+          </div>
+          <div id="inbox-error" class="error-state" hidden></div>
+        </section>
+      </main>
+      <footer class="page-footer">共享文件和收到的文件分别保存在 shared 与 inbox 文件夹</footer>
+    </div>
+    <script src="/manage.js" defer></script>
+  </body>
+</html>

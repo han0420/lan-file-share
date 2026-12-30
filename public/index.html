@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f5f7">
+    <title>局域网文件共享</title>
+    <link rel="stylesheet" href="/style.css">
+  </head>
+  <body>
+    <div class="page-shell">
+      <header class="topbar">
+        <a class="brand" href="/" aria-label="局域网文件共享首页">
+          <span class="brand-mark" aria-hidden="true">↗</span>
+          <span>LAN FILES</span>
+        </a>
+        <div class="topbar-links">
+          <a class="quiet-link" href="/agent">AI 协作板 <span aria-hidden="true">↗</span></a>
+          <a class="quiet-link" id="manage-link" href="/manage" hidden>本机管理 <span aria-hidden="true">↗</span></a>
+        </div>
+      </header>
+
+      <main>
+        <section class="hero">
+          <p class="eyebrow"><span class="status-dot"></span> PRIVATE NETWORK SHARE</p>
+          <h1>文件，在局域网里流转。</h1>
+          <p class="hero-copy">下载共享资料，也可以把文件发到这台主机。</p>
+        </section>
+
+        <section class="text-board-card" aria-labelledby="text-board-title">
+          <div class="library-heading">
+            <div>
+              <p class="section-kicker">复制粘贴即可</p>
+              <h2 id="text-board-title">文字剪贴板</h2>
+            </div>
+            <span class="file-count" id="shared-text-count">读取中</span>
+          </div>
+          <label class="text-input-label" for="shared-text-input">发布一段文字</label>
+          <textarea id="shared-text-input" maxlength="15000" placeholder="在这里粘贴或输入文字……"></textarea>
+          <div class="text-compose-row">
+            <span id="text-char-count">0 / 15000 字</span>
+            <button class="primary-button" id="publish-text-button" type="button" disabled>发布文字 <span aria-hidden="true">→</span></button>
+          </div>
+          <div id="text-status" class="notice" role="status" hidden></div>
+          <p class="text-share-note">发布后，同一局域网内打开本页的人都能查看和复制。最近 100 条会保留在主机上。</p>
+          <div id="shared-text-list" class="shared-text-list" aria-live="polite">
+            <div class="loading-state"><span class="spinner"></span>正在读取共享文字…</div>
+          </div>
+          <div id="shared-text-empty" class="empty-state text-empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true">“ ”</span>
+            <h3>还没有共享文字</h3>
+            <p>发布一段文字后，局域网内的其他人就能复制。</p>
+          </div>
+        </section>
+
+        <section class="upload-card receive-card" aria-labelledby="receive-title">
+          <div class="section-title-row">
+            <div>
+              <p class="section-kicker">发送到这台主机</p>
+              <h2 id="receive-title">给主机传文件</h2>
+            </div>
+            <span class="size-note">单个文件最大 1 GB</span>
+          </div>
+          <label class="drop-zone receive-drop-zone" id="receive-drop-zone">
+            <input id="receive-input" type="file" multiple>
+            <span class="upload-icon" aria-hidden="true">↑</span>
+            <span class="drop-title">拖放文件到这里</span>
+            <span class="drop-copy">或 <span class="choose-link">浏览文件</span>，支持一次发送多个</span>
+          </label>
+          <div class="selection-row">
+            <span id="receive-selection">尚未选择文件</span>
+            <button class="primary-button" id="receive-button" type="button" disabled>发送给主机 <span aria-hidden="true">→</span></button>
+          </div>
+          <div id="receive-status" class="notice" role="status" hidden></div>
+          <p class="receive-note">收到的文件保存在主机收件箱，不会出现在共享下载列表中。</p>
+        </section>
+
+        <section class="library-card" aria-labelledby="library-title">
+          <div class="library-heading">
+            <div>
+              <p class="section-kicker">共享资料</p>
+              <h2 id="library-title">可下载文件</h2>
+            </div>
+            <span class="file-count" id="file-count">读取中</span>
+          </div>
+
+          <div class="toolbar">
+            <label class="search-box">
+              <span class="search-icon" aria-hidden="true">⌕</span>
+              <input id="search-input" type="search" placeholder="搜索文件名" autocomplete="off">
+              <kbd>⌘ K</kbd>
+            </label>
+            <button class="icon-button" id="refresh-button" type="button" aria-label="刷新文件列表" title="刷新">↻</button>
+          </div>
+
+          <div id="file-list" class="file-list" aria-live="polite">
+            <div class="loading-state"><span class="spinner"></span>正在读取共享文件…</div>
+          </div>
+          <div id="empty-state" class="empty-state" hidden>
+            <span class="empty-icon" aria-hidden="true">▤</span>
+            <h3>还没有共享文件</h3>
+            <p>文件管理员添加文件后，会显示在这里。</p>
+          </div>
+          <div id="error-state" class="error-state" hidden></div>
+          <footer class="library-footer">
+            <span><span class="footer-dot"></span> 仅限当前局域网访问</span>
+            <span id="total-size"></span>
+          </footer>
+        </section>
+      </main>
+      <footer class="page-footer">轻量共享 · 即开即下</footer>
+    </div>
+    <script src="/app.js" defer></script>
+  </body>
+</html>

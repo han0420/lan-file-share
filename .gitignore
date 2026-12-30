@@ -1,0 +1,16 @@
+node_modules/
+target/
+dist/
+data/
+inbox/
+shared/
+server.log
+server.log.*
+styles/agent.tailwind.out.css
+.DS_Store
+.env
+.env.*
+!.env.example
+多AI协作板升级-PRD与接力计划.md
+多AI协作板升级-接力源码.zip
+蓄力接力模式-设计.md

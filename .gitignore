@@ -6,6 +6,8 @@ inbox/
 shared/
 server.log
 server.log.*
+/lan-file-share.exe
+/.lan-file-share-backups/
 styles/agent.tailwind.out.css
 .DS_Store
 .env

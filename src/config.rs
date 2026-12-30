@@ -51,12 +51,30 @@ fn env_positive_u64(name: &str, fallback: u64) -> u64 {
     }
 }
 
+pub fn app_dir() -> PathBuf {
+    let base = std::env::var_os("LAN_FILE_SHARE_HOME")
+        .filter(|value| !value.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(|| {
+            // The portable ZIP keeps the launcher and executable together. A shortcut
+            // or terminal may have a completely different working directory.
+            #[cfg(windows)]
+            if let Ok(exe) = std::env::current_exe() {
+                if let Some(dir) = exe.parent().filter(|dir| dir.join("start.bat").is_file()) {
+                    return dir.to_path_buf();
+                }
+            }
+            std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."))
+        });
+    #[cfg(windows)]
+    return std::path::absolute(&base).unwrap_or(base);
+    #[cfg(not(windows))]
+    base.canonicalize().unwrap_or(base)
+}
+
 impl Config {
     pub fn from_env() -> Self {
-        let app_dir = std::env::var("LAN_FILE_SHARE_HOME")
-            .map(PathBuf::from)
-            .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")));
-        let app_dir = app_dir.canonicalize().unwrap_or(app_dir);
+        let app_dir = app_dir();
         let data_dir = app_dir.join("data");
         let port = env_positive_u64("PORT", 8766).min(65535) as u16;
         let host = std::env::var("HOST").unwrap_or_else(|_| "0.0.0.0".to_string());

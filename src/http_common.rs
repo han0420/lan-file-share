@@ -58,6 +58,31 @@ fn local_interface_ips() -> Vec<IpAddr> {
         .unwrap_or_default()
 }
 
+pub fn lan_addresses(host: &str) -> Vec<(String, String)> {
+    let mut addresses = Vec::new();
+    for interface in if_addrs::get_if_addrs().unwrap_or_default() {
+        let IpAddr::V4(ip) = interface.addr.ip() else {
+            continue;
+        };
+        if ip.is_loopback() || ip.is_link_local() {
+            continue;
+        }
+        let address = ip.to_string();
+        if host == "0.0.0.0" || host == address {
+            addresses.push((interface.name, address));
+        }
+    }
+    addresses.sort_by_key(|(name, _)| {
+        let name = name.to_lowercase();
+        let preferred = name.starts_with("en")
+            || name.starts_with("wi-fi")
+            || name.starts_with("ethernet")
+            || name.starts_with("以太网");
+        (!preferred, name)
+    });
+    addresses
+}
+
 pub fn is_local_request(headers: &HeaderMap, peer: SocketAddr) -> bool {
     let local_ips = local_interface_ips();
     let peer_ip = peer.ip().to_canonical();

@@ -118,6 +118,7 @@ async function sendFilesToHost() {
   receiveInput.disabled = true;
   let sentCount = 0;
   const failures = [];
+  const renamed = [];
 
   for (let index = 0; index < incomingFiles.length; index += 1) {
     const file = incomingFiles[index];
@@ -135,6 +136,7 @@ async function sendFilesToHost() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "发送失败。");
+      if (result.name && result.name !== file.name) renamed.push(result.name);
       sentCount += 1;
     } catch (error) {
       failures.push(file.name + "：" + (error.message || "发送失败"));
@@ -144,13 +146,14 @@ async function sendFilesToHost() {
   receiveInput.disabled = false;
   setIncomingFiles([]);
   receiveInput.value = "";
+  const saved = renamed.length ? " 主机另存为 " + renamed.join("、") + "。" : "";
   if (failures.length) {
     showReceiveStatus(
-      (sentCount ? "已发送 " + sentCount + " 个文件。 " : "") + failures.join("；"),
+      (sentCount ? "已发送 " + sentCount + " 个文件。 " : "") + failures.join("；") + saved,
       true,
     );
   } else {
-    showReceiveStatus("已发送 " + sentCount + " 个文件到主机收件箱。");
+    showReceiveStatus("已发送 " + sentCount + " 个文件到主机收件箱。" + saved);
   }
 }
 

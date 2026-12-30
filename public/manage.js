@@ -316,6 +316,7 @@ async function uploadSelectedFiles() {
   fileInput.disabled = true;
   let uploaded = 0;
   const failures = [];
+  const renamed = [];
 
   for (let index = 0; index < selectedFiles.length; index += 1) {
     const file = selectedFiles[index];
@@ -328,6 +329,7 @@ async function uploadSelectedFiles() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "上传失败。");
+      if (result.name && result.name !== file.name) renamed.push(result.name);
       uploaded += 1;
     } catch (error) {
       failures.push(file.name + "：" + (error.message || "上传失败"));
@@ -337,13 +339,14 @@ async function uploadSelectedFiles() {
   fileInput.disabled = false;
   updateSelection([]);
   fileInput.value = "";
+  const saved = renamed.length ? " 已另存为 " + renamed.join("、") + "。" : "";
   if (failures.length) {
     showUploadStatus(
-      (uploaded ? "已添加 " + uploaded + " 个文件。 " : "") + failures.join("；"),
+      (uploaded ? "已添加 " + uploaded + " 个文件。 " : "") + failures.join("；") + saved,
       true,
     );
   } else {
-    showUploadStatus("已添加 " + uploaded + " 个文件，可以把下载地址分享给局域网内的人。");
+    showUploadStatus("已添加 " + uploaded + " 个文件，可以把下载地址分享给局域网内的人。" + saved);
   }
   await Promise.all([loadFiles(), loadAddresses()]);
 }

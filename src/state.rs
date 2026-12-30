@@ -9,7 +9,6 @@ use sha2::{Digest, Sha256};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions};
 use sqlx::{Row, SqlitePool};
 use std::path::Path;
-use std::str::FromStr;
 use std::sync::Arc;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use subtle::ConstantTimeEq;
@@ -215,13 +214,12 @@ impl AppState {
         )
         .await?;
         let admin_hash = digest_hex(&admin_key);
-        let options =
-            SqliteConnectOptions::from_str(&format!("sqlite://{}", cfg.db_path.display()))
-                .unwrap_or_else(|_| SqliteConnectOptions::new().filename(&cfg.db_path))
-                .create_if_missing(true)
-                .journal_mode(SqliteJournalMode::Wal)
-                .foreign_keys(true)
-                .busy_timeout(Duration::from_secs(5));
+        let options = SqliteConnectOptions::new()
+            .filename(&cfg.db_path)
+            .create_if_missing(true)
+            .journal_mode(SqliteJournalMode::Wal)
+            .foreign_keys(true)
+            .busy_timeout(Duration::from_secs(5));
         let db = SqlitePoolOptions::new()
             .max_connections(8)
             .connect_with(options)

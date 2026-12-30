@@ -57,33 +57,6 @@ async fn shutdown_signal() {
     }
 }
 
-fn local_addresses() -> Vec<(String, String)> {
-    let mut addresses = Vec::new();
-    if let Ok(interfaces) = if_addrs::get_if_addrs() {
-        for interface in interfaces {
-            if let std::net::IpAddr::V4(ip) = interface.addr.ip() {
-                if ip.is_loopback() || (ip.octets()[0] == 169 && ip.octets()[1] == 254) {
-                    continue;
-                }
-                addresses.push((interface.name, ip.to_string()));
-            }
-        }
-    }
-    addresses.sort_by(|a, b| {
-        let ae = a.0.starts_with("en");
-        let be = b.0.starts_with("en");
-        if ae != be {
-            return if ae {
-                std::cmp::Ordering::Less
-            } else {
-                std::cmp::Ordering::Greater
-            };
-        }
-        a.0.cmp(&b.0)
-    });
-    addresses
-}
-
 async fn serve() -> Result<()> {
     tracing_subscriber::fmt()
         .with_env_filter(
@@ -94,22 +67,46 @@ async fn serve() -> Result<()> {
     let cfg = Config::from_env();
     let port = cfg.port;
     let host = cfg.host.clone();
-    let state = AppState::new(cfg)
-        .await
-        .map_err(|error| anyhow::anyhow!(error.message))?;
-    let router = build_router(Arc::clone(&state));
     let addr: SocketAddr = format!("{host}:{port}").parse()?;
-    let listener = tokio::net::TcpListener::bind(addr).await?;
+    let listener = tokio::net::TcpListener::bind(addr).await.map_err(|error| {
+        if error.kind() == std::io::ErrorKind::AddrInUse {
+            anyhow::anyhow!("端口 {port} 已被占用。请检查服务是否已经启动，或设置 PORT 后重试。")
+        } else {
+            anyhow::anyhow!("无法监听 {addr}，请检查地址和端口设置。{error}")
+        }
+    })?;
+    let app_dir = cfg.app_dir.clone();
+    let state = AppState::new(cfg).await.map_err(|error| {
+        anyhow::anyhow!(
+            "无法初始化 {}。请确认目录可写，且磁盘空间充足。{}",
+            app_dir.display(),
+            error.message
+        )
+    })?;
+    let router = build_router(Arc::clone(&state));
     println!("局域网文件共享服务已启动。");
-    println!("本机管理页：http://127.0.0.1:{port}/manage");
-    let addresses = local_addresses();
-    if addresses.is_empty() {
+    let local = if addr.ip().is_unspecified() {
+        format!("127.0.0.1:{port}")
+    } else {
+        addr.to_string()
+    };
+    println!("本机管理页：http://{local}/manage");
+    println!("AI 协作板：http://{local}/agent");
+    if state.cfg.allow_remote_admin {
+        println!("已开启协作板远程管理。可访问服务的设备可获取管理密钥。");
+    }
+    let addresses = http_common::lan_addresses(&host);
+    if addr.ip().is_loopback() {
+        println!("仅监听本机地址。");
+    } else if addresses.is_empty() {
         println!("未发现局域网 IPv4 地址；可稍后在管理页查看。");
     } else {
         println!("局域网下载页：");
         for (name, address) in addresses {
             println!("  {name}  http://{address}:{port}/");
         }
+        #[cfg(windows)]
+        println!("同网设备无法连接时，请检查 Windows 防火墙的专用网络权限。");
     }
     println!("共享文件夹：{}", state.cfg.shared_dir.display());
     println!("按 Ctrl+C 停止服务。");

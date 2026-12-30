@@ -2,17 +2,10 @@ use anyhow::{anyhow, Context, Result};
 use sha2::{Digest, Sha256};
 use sqlx::sqlite::{SqliteConnectOptions, SqliteJournalMode};
 use std::path::{Path, PathBuf};
-use std::str::FromStr;
 use tokio::io::AsyncReadExt;
 use walkdir::WalkDir;
 
-pub fn default_app_dir() -> PathBuf {
-    std::env::var("LAN_FILE_SHARE_HOME")
-        .map(PathBuf::from)
-        .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-        .canonicalize()
-        .unwrap_or_else(|_| std::env::current_dir().unwrap_or_else(|_| PathBuf::from(".")))
-}
+pub use crate::config::app_dir as default_app_dir;
 
 async fn hash_file(path: &Path) -> Result<(u64, String)> {
     let mut file = tokio::fs::File::open(path).await?;
@@ -38,9 +31,9 @@ pub async fn run_backup(explicit_dir: Option<PathBuf>) -> Result<()> {
     let backup_root = explicit_dir
         .or_else(|| std::env::var("BACKUP_DIR").ok().map(PathBuf::from))
         .unwrap_or_else(|| {
-            std::env::var("HOME")
-                .map(|home| PathBuf::from(home).join(".lan-file-share-backups"))
-                .unwrap_or_else(|_| PathBuf::from(".lan-file-share-backups"))
+            std::env::home_dir()
+                .unwrap_or_else(|| app_dir.clone())
+                .join(".lan-file-share-backups")
         });
     let keep = std::env::var("BACKUP_KEEP")
         .ok()
@@ -58,8 +51,8 @@ pub async fn run_backup(explicit_dir: Option<PathBuf>) -> Result<()> {
     let result: Result<()> = async {
         // Consistent SQLite snapshot via VACUUM INTO.
         if db_path.exists() {
-            let options = SqliteConnectOptions::from_str(&format!("sqlite://{}", db_path.display()))
-                .unwrap_or_else(|_| SqliteConnectOptions::new().filename(&db_path))
+            let options = SqliteConnectOptions::new()
+                .filename(&db_path)
                 .journal_mode(SqliteJournalMode::Wal)
                 .busy_timeout(std::time::Duration::from_secs(5));
             let pool = sqlx::SqlitePool::connect_with(options).await?;

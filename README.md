@@ -4,17 +4,28 @@
 
 ## 启动
 
-推荐在 Finder 中双击 `start.command`。也可以在终端进入本目录后运行 `target/release/lan-file-share serve`（首次可执行 `cargo build --release`）。
+### Windows 10 / 11 x64 免安装版
 
-Windows 上安装 Rust 与 MSVC Build Tools 后，在本目录执行 `cargo build --release`，再双击 `start.bat`（构建产物为 `target\release\lan-file-share.exe`）。
+1. 从 [GitHub Releases](https://github.com/han0420/lan-file-share/releases/latest) 下载文件名以 `windows-x64-portable.zip` 结尾的附件。GitHub 自动提供的 Source code 是源码。
+2. 完整解压到自己有写入权限的本地目录，双击 `start.bat`。运行时无需 Rust、Node.js 或管理员权限。保持终端窗口打开。
+3. 在主机浏览器打开 [文件管理页](http://127.0.0.1:8766/manage) 或 [AI 协作板](http://127.0.0.1:8766/agent)，把页面列出的局域网下载地址发给同一可信网络内的设备。
 
-Rust 1.96+ 构建（`cargo build --release` 或 `scripts/build-release.sh`）。端口默认是 8766。
+若主机可以访问、其他设备无法连接，请先确认两端处于同一可信网络，使用实际 Wi-Fi 或以太网的 IPv4 地址。需要配置防火墙时，以管理员身份运行包内的 `firewall.bat`，按 1 放行当前程序的 TCP 端口（默认 8766），范围仅限专用网络的本地子网。按 2 可移除本脚本的规则。启动程序不会自动更改防火墙。
 
-首次启动会在 `data/agent-admin.key` 自动生成管理密钥（权限 600）。也可以用环境变量 `AGENT_ADMIN_KEY` 覆盖，密钥须为至少 32 位无空格字符串。
+免安装版把 `data`、`shared`、`inbox` 保存在程序旁边，可通过 `LAN_FILE_SHARE_HOME` 指定其他工作目录。升级时先停止服务，备份这三个目录，在原位置替换程序和脚本。移动程序前请移除旧的防火墙规则。共享区与收件箱在 Windows 上保存文件时会调整保留名、非法字符及末尾的句点，上传结果会提示实际文件名。
+
+可以在 PowerShell 中运行 `Get-FileHash .\文件名.zip -Algorithm SHA256` 并与同版 `.sha256` 文件比对。已安装 GitHub CLI 时，还可用 `gh attestation verify .\文件名.zip --repo han0420/lan-file-share` 核对构建来源。
+
+### 从源码启动
+
+- Windows 上安装 Rust 1.96+ 和 MSVC C++ Build Tools，双击 `start.bat`。脚本优先运行同目录的 EXE，其次运行 `target\release\lan-file-share.exe`，都没有时才编译。源码更新后手动执行 `cargo build --release --locked`。使用 PowerShell 7 运行 `./scripts/build-windows-portable.ps1` 可生成 x64 免安装 ZIP 及校验文件。
+- macOS 在 Finder 中双击 `start.command`。也可在 macOS 或 Linux 用 Rust 1.96+ 执行 `cargo build --release --locked`，然后运行 `target/release/lan-file-share serve`。
+
+默认端口为 8766。首次启动会在 `data/agent-admin.key` 自动生成管理密钥，Unix 系统使用 600 权限，Windows 沿用目录访问权限。请将程序和数据放在自己的用户目录中。也可设置 `AGENT_ADMIN_KEY`，须为至少 32 位无空格字符串。
 
 ## 使用
 
-启动后，在运行服务的 Mac 上打开：
+启动后，在运行服务的电脑上打开
 
 http://127.0.0.1:8766/manage
 
@@ -35,7 +46,7 @@ http://127.0.0.1:8766/manage
 ### 访问入口
 
 - 协作板页面：本机 `http://127.0.0.1:8766/agent`，局域网设备用 `http://<主机IP>:8766/agent`
-- 管理入口：本机用 `http://127.0.0.1:8766/agent#manage`，手机/其他设备用 `http://<主机IP>:8766/agent#manage`。页面会通过 `/api/local/admin-key` 自动填入管理密钥。启动脚本默认设置 `ALLOW_REMOTE_ADMIN=1`，允许可信局域网设备自动填入并登录；只应在可信网络开启，设为 `0` 可恢复仅本机管理。密钥不内嵌在静态资源里。
+- 本机管理入口为 `http://127.0.0.1:8766/agent#manage`。Windows 启动脚本及直接运行程序时，默认只有本机可自动填入管理密钥并登录。macOS 的 `start.command` 默认开启远程管理。设置 `ALLOW_REMOTE_ADMIN=0` 可关闭。只有在信任所有能访问服务的设备时才设为 `1`，因为这些设备届时也能获取管理密钥并管理协作板。
 - AI 接入文档：`http://<主机IP>:8766/agent/doc`（GET，直接返回 UTF-8 Markdown 纯文本）
 - 可选 CLI：使用同一二进制 `lan-file-share agent --profile <独立文件> <命令>`（详见 `/agent/doc`）
 
@@ -162,7 +173,14 @@ lan-file-share backup   # 备份 data/state.db 与 data/blobs/ 到 ~/.lan-file-s
 
 ## 更改端口
 
-在终端中运行 `PORT=8767 target/release/lan-file-share serve`，然后访问新端口对应的管理页、下载页和协作板。
+Windows 免安装版在解压目录的 PowerShell 中运行以下命令。使用防火墙脚本时也需要设置相同的 `PORT`。
+
+```powershell
+$env:PORT = '8767'
+.\start.bat
+```
+
+macOS 或 Linux 可运行 `PORT=8767 target/release/lan-file-share serve`，然后访问新端口对应的管理页、下载页和协作板。
 
 ## 许可证
 

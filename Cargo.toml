@@ -1,6 +1,6 @@
 [package]
 name = "lan-file-share"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "LAN file share + multi-AI collaboration board (Rust rewrite)"
 license = "MIT"

@@ -141,6 +141,56 @@ fn now_iso_from_system(time: SystemTime) -> String {
     dt.to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
 }
 
+fn is_upload_temp(name: &str) -> bool {
+    const PREFIX: &str = ".upload-";
+    if cfg!(windows) {
+        name.get(..PREFIX.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(PREFIX))
+    } else {
+        name.starts_with(PREFIX)
+    }
+}
+
+// Only shared files and inbox items use client filenames as filesystem paths.
+// Work attachments are stored by digest and retain their original display names.
+fn public_upload_name(raw: &str) -> Option<String> {
+    let name = safe_filename(raw)?;
+    #[cfg(windows)]
+    let name = {
+        let mut name = name
+            .trim_end_matches([' ', '.'])
+            .replace(['<', '>', ':', '"', '|', '?', '*'], "_");
+        let device = name.split('.').next()?.trim_end().to_ascii_uppercase();
+        let numbered = device
+            .strip_prefix("COM")
+            .or_else(|| device.strip_prefix("LPT"))
+            .is_some_and(|n| {
+                matches!(
+                    n,
+                    "1" | "2" | "3" | "4" | "5" | "6" | "7" | "8" | "9" | "¹" | "²" | "³"
+                )
+            });
+        if numbered
+            || matches!(
+                device.as_str(),
+                "CON" | "PRN" | "AUX" | "NUL" | "CONIN$" | "CONOUT$"
+            )
+        {
+            name.insert(0, '_');
+        }
+        if name.is_empty() || name.encode_utf16().count() > 255 {
+            return None;
+        }
+        name
+    };
+    (!is_upload_temp(&name)).then_some(name)
+}
+
+fn existing_public_name(raw: &str) -> Option<String> {
+    // Never redirect a download or deletion to a different, normalized filename.
+    public_upload_name(raw).filter(|name| name == raw)
+}
+
 pub async fn list_files_in(directory: &FsPath, url_prefix: &str) -> AppResult<Vec<Value>> {
     let mut entries = match tokio::fs::read_dir(directory).await {
         Ok(entries) => entries,
@@ -154,7 +204,7 @@ pub async fn list_files_in(directory: &FsPath, url_prefix: &str) -> AppResult<Ve
             continue;
         }
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(".upload-") {
+        if is_upload_temp(&name) {
             continue;
         }
         let Ok(metadata) = entry.metadata().await else {
@@ -196,7 +246,7 @@ pub async fn directory_usage(directory: &FsPath) -> AppResult<(u64, u64)> {
             continue;
         }
         let name = entry.file_name().to_string_lossy().to_string();
-        if name.starts_with(".upload-") {
+        if is_upload_temp(&name) {
             continue;
         }
         files += 1;
@@ -231,7 +281,11 @@ struct Quota {
     max_files: i64,
 }
 
-async fn save_with_unique_name(temp: &FsPath, original: &str, dir: &FsPath) -> AppResult<String> {
+fn save_with_unique_name(
+    mut temp: tempfile::TempPath,
+    original: &str,
+    dir: &FsPath,
+) -> AppResult<String> {
     let parsed = FsPath::new(original);
     let stem = parsed
         .file_stem()
@@ -247,14 +301,20 @@ async fn save_with_unique_name(temp: &FsPath, original: &str, dir: &FsPath) -> A
         } else {
             format!("{stem} ({index}){ext}")
         };
-        let destination = dir.join(&candidate);
-        match tokio::fs::hard_link(temp, &destination).await {
-            Ok(()) => {
-                let _ = tokio::fs::remove_file(temp).await;
-                return Ok(candidate);
+        #[cfg(windows)]
+        if candidate.encode_utf16().count() > 255 {
+            return Err(AppError::bad_request(
+                "重名后文件名过长，请缩短文件名再上传。",
+            ));
+        }
+        // Same-directory, no-replace move on Windows, including exFAT and FAT32.
+        // A collision returns the original temporary file for the next attempt.
+        match temp.persist_noclobber(dir.join(&candidate)) {
+            Ok(()) => return Ok(candidate),
+            Err(error) if error.error.kind() == std::io::ErrorKind::AlreadyExists => {
+                temp = error.path;
             }
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(error.into()),
+            Err(error) => return Err(error.error.into()),
         }
     }
     Err(AppError::internal("Could not create a unique filename."))
@@ -274,8 +334,8 @@ async fn upload_shared(
     }
     let query = parse_query(parts.uri.query());
     let file_name = query_first(&query, "name")
-        .and_then(safe_filename)
-        .ok_or_else(|| AppError::bad_request("文件名无效。"))?;
+        .and_then(public_upload_name)
+        .ok_or_else(|| AppError::bad_request("文件名无效或过长，请重命名后再上传。"))?;
 
     let (before_files, before_bytes) = directory_usage(&dir).await?;
     if before_files as i64 >= quota.max_files {
@@ -307,28 +367,22 @@ async fn upload_shared(
     }
     let byte_limit = state.cfg.max_upload_bytes.min(remaining);
     let quota_limited = remaining < state.cfg.max_upload_bytes;
-    let temp_path = dir.join(format!(".upload-{}", uuid::Uuid::new_v4()));
-    let mut file = tokio::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temp_path)
-        .await?;
+    let upload_dir = dir.clone();
+    let (file, temp_path) = tokio::task::spawn_blocking(move || {
+        tempfile::Builder::new()
+            .prefix(".upload-")
+            .tempfile_in(upload_dir)
+    })
+    .await
+    .map_err(std::io::Error::other)??
+    .into_parts();
+    let mut file = tokio::fs::File::from_std(file);
     let mut received = 0u64;
     let mut stream = body.into_data_stream();
     while let Some(chunk) = stream.next().await {
-        let chunk = match chunk {
-            Ok(chunk) => chunk,
-            Err(_) => {
-                let _ = file.flush().await;
-                drop(file);
-                let _ = tokio::fs::remove_file(&temp_path).await;
-                return Err(AppError::bad_request("上传失败，请重试。"));
-            }
-        };
+        let chunk = chunk.map_err(|_| AppError::bad_request("上传失败，请重试。"))?;
         received += chunk.len() as u64;
         if received > byte_limit {
-            drop(file);
-            let _ = tokio::fs::remove_file(&temp_path).await;
             return Err(if quota_limited {
                 AppError::payload_too_large(format!(
                     "存储配额不足。（上限 {}）",
@@ -338,25 +392,16 @@ async fn upload_shared(
                 AppError::payload_too_large("单个文件不能超过 1 GB。")
             });
         }
-        if file.write_all(&chunk).await.is_err() {
-            drop(file);
-            let _ = tokio::fs::remove_file(&temp_path).await;
-            return Err(AppError::bad_request("上传失败，请重试。"));
-        }
+        file.write_all(&chunk).await?;
     }
-    if file.flush().await.is_err() {
-        drop(file);
-        let _ = tokio::fs::remove_file(&temp_path).await;
-        return Err(AppError::bad_request("上传失败，请重试。"));
-    }
+    file.flush().await?;
     drop(file);
-    let saved_name = match save_with_unique_name(&temp_path, &file_name, &dir).await {
-        Ok(name) => name,
-        Err(error) => {
-            let _ = tokio::fs::remove_file(&temp_path).await;
-            return Err(error);
-        }
-    };
+    let upload_dir = dir.clone();
+    let saved_name = tokio::task::spawn_blocking(move || {
+        save_with_unique_name(temp_path, &file_name, &upload_dir)
+    })
+    .await
+    .map_err(std::io::Error::other)??;
     let (after_files, after_bytes) = directory_usage(&dir).await?;
     if after_files as i64 > quota.max_files || after_bytes > quota.max_bytes {
         let _ = tokio::fs::remove_file(dir.join(&saved_name)).await;
@@ -453,7 +498,7 @@ pub async fn delete_shared(
                 continue;
             }
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with(".upload-") {
+            if is_upload_temp(&name) {
                 continue;
             }
             match tokio::fs::remove_file(entry.path()).await {
@@ -480,7 +525,7 @@ pub async fn delete_shared(
                 continue;
             }
             let name = entry.file_name().to_string_lossy().to_string();
-            if name.starts_with(".upload-") {
+            if is_upload_temp(&name) {
                 continue;
             }
             let Ok(metadata) = entry.metadata().await else {
@@ -506,8 +551,7 @@ pub async fn delete_shared(
         ));
     }
     let name = query_first(&query, "name")
-        .and_then(safe_filename)
-        .filter(|name| !name.starts_with(".upload-"))
+        .and_then(existing_public_name)
         .ok_or_else(|| AppError::bad_request("文件名无效。"))?;
     let path = dir.join(&name);
     let metadata = tokio::fs::symlink_metadata(&path).await.map_err(|error| {
@@ -573,8 +617,7 @@ async fn download_handler(
     _local_only: bool,
     request: Request,
 ) -> AppResult<Response> {
-    let file_name = safe_filename(raw_name)
-        .filter(|name| !name.starts_with(".upload-"))
+    let file_name = existing_public_name(raw_name)
         .ok_or_else(|| AppError::not_found("没有找到这个共享文件。"))?;
     let path = dir.join(&file_name);
     let metadata = match tokio::fs::metadata(&path).await {
@@ -598,29 +641,7 @@ pub async fn get_info(
     if !is_local_request(request.headers(), addr) {
         return Err(AppError::forbidden("仅本机管理页可查看服务地址。"));
     }
-    let mut addresses: Vec<(String, String)> = Vec::new();
-    if let Ok(interfaces) = if_addrs::get_if_addrs() {
-        for interface in interfaces {
-            if let std::net::IpAddr::V4(ip) = interface.addr.ip() {
-                if ip.is_loopback() || ip.octets()[0] == 169 && ip.octets()[1] == 254 {
-                    continue;
-                }
-                addresses.push((interface.name, ip.to_string()));
-            }
-        }
-    }
-    addresses.sort_by(|a, b| {
-        let ae = a.0.starts_with("en");
-        let be = b.0.starts_with("en");
-        if ae != be {
-            return if ae {
-                std::cmp::Ordering::Less
-            } else {
-                std::cmp::Ordering::Greater
-            };
-        }
-        a.0.cmp(&b.0)
-    });
+    let addresses = crate::http_common::lan_addresses(&state.cfg.host);
     let disk = fs2::total_space(&state.cfg.data_dir).ok().map(|total| {
         let free = fs2::available_space(&state.cfg.data_dir).unwrap_or(0);
         json!({ "totalBytes": total, "freeBytes": free })

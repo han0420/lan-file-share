@@ -779,7 +779,6 @@
 /* AG26-05 hit-target floor: desktop controls >=32px, mobile controls >=44/46px. */
 .logo { min-height: 32px; align-items: center; }
 #copy-doc { width: 32px; height: 32px; min-width: 32px; min-height: 32px; }
-.theme-toggle button { min-width: 32px; height: 32px; min-height: 32px; }
 #account { min-height: 32px; }
 #rail-utility { min-height: 32px; height: 32px; }
 #rail-utility .iconbtn,
@@ -792,6 +791,7 @@
 .relay-section > summary, .relay-advanced > summary { min-height: 32px; }
 .entry-overview-foot a { display: inline-flex; align-items: center; min-height: 32px; }
 @media (max-width: 920px) {
+  #rail :is(#new-work, #new-long-task) { width: max-content; padding-inline: 10px; }
   .entry-overview-foot a { min-height: 44px; }
   #rail-utility .iconbtn, .list-tools .iconbtn { width: 46px; height: 46px; min-width: 46px; }
   .seat { height: auto; }

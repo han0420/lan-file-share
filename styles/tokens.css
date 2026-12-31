@@ -42,7 +42,7 @@
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
-[data-theme="dark"] {
+:root[data-theme="dark"] {
   color-scheme: dark;
   --paper: #0b0c0e;
   --surface: #111316;
@@ -134,7 +134,7 @@ pre, code { font-family: var(--font-mono); }
 
 dialog:not([open]) { display: none !important; }
 dialog::backdrop { background: rgba(7, 9, 12, 0.55); }
-[data-theme="dark"] dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
+:root[data-theme="dark"] dialog::backdrop { background: rgba(0, 0, 0, 0.72); }
 
 @keyframes ui-in {
   from { opacity: 0; transform: translateY(6px) scale(0.995); }
@@ -182,7 +182,7 @@ button:active:not(:disabled), a:active { transform: translateY(1px); }
   --font-display: var(--font-sans);
   --shadow-dialog: 0 24px 64px rgba(15, 18, 22, 0.14), 0 2px 8px rgba(15, 18, 22, 0.05);
 }
-[data-theme="dark"] {
+:root[data-theme="dark"] {
   color-scheme: dark;
   --paper: #131417;
   --surface: #191b20;

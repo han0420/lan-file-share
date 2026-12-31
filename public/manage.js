@@ -98,11 +98,16 @@ async function loadAddresses() {
     }
     if (info.storage) {
       const { shared, inbox, limits } = info.storage;
-      storageSummaryElement.textContent =
-        "共享区 " + shared.files + " 个 / " + formatSize(shared.bytes) +
-        "（上限 " + limits.sharedMaxFiles + " 个 / " + formatSize(limits.sharedMaxBytes) + "） · " +
-        "收件箱 " + inbox.files + " 个 / " + formatSize(inbox.bytes) +
-        "（上限 " + limits.inboxMaxFiles + " 个 / " + formatSize(limits.inboxMaxBytes) + "）";
+      const usage = (name, area, maxFiles, maxBytes) => {
+        const row = document.createElement("span");
+        row.textContent = name + "  " + area.files + " / " + maxFiles + " 个 · " +
+          formatSize(area.bytes) + " / " + formatSize(maxBytes);
+        return row;
+      };
+      storageSummaryElement.replaceChildren(
+        usage("共享区", shared, limits.sharedMaxFiles, limits.sharedMaxBytes),
+        usage("收件箱", inbox, limits.inboxMaxFiles, limits.inboxMaxBytes)
+      );
     }
   } catch (error) {
     if (isPrivateSite) renderSiteOrigin();
